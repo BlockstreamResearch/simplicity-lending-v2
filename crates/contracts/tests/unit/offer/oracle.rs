@@ -1,3 +1,6 @@
+use simplex::Rejection::Assertion;
+use simplex::{TestContext, UnitMode};
+
 use lending_contracts_v2::artifacts::tests::offer::oracle::OracleProgram;
 use lending_contracts_v2::artifacts::tests::offer::oracle::derived_oracle::{
     OracleArguments, OracleWitness,
@@ -5,7 +8,6 @@ use lending_contracts_v2::artifacts::tests::offer::oracle::derived_oracle::{
 use lending_contracts_v2::lending_offer::price_scale;
 
 use crate::support::case::DispatchCase;
-use crate::support::expect::Rejection::Assertion;
 
 /// The functions of the test program.
 #[derive(Clone, Copy)]
@@ -82,46 +84,48 @@ fn price_scale_case(decimals: u32, expected_scale: u64) -> Case {
     case
 }
 
-#[test]
-fn rejects_unknown_function() {
-    price_scale_case(0, 1).unknown_function().rejects(Assertion);
+#[simplex::unit]
+fn rejects_unknown_function(context: TestContext<UnitMode>) {
+    price_scale_case(0, 1)
+        .unknown_function()
+        .rejects(&context, Assertion);
 }
 
 // 0. max_price_decimals
-#[test]
-fn max_price_decimals_matches_sdk() {
+#[simplex::unit]
+fn max_price_decimals_matches_sdk(context: TestContext<UnitMode>) {
     let decimals = sdk_max_price_decimals();
 
-    max_price_decimals(decimals).accepts();
-    max_price_decimals(decimals + 1).rejects(Assertion);
+    max_price_decimals(decimals).accepts(&context);
+    max_price_decimals(decimals + 1).rejects(&context, Assertion);
 }
 
 // 1. price_scale
 /// Every number of decimals the contract takes, which covers each combination of the bits of
 /// `decimals`.
-#[test]
-fn price_scale_matches_sdk() {
+#[simplex::unit]
+fn price_scale_matches_sdk(context: TestContext<UnitMode>) {
     for decimals in 0..=sdk_max_price_decimals() {
         let scale = price_scale(decimals).expect("the SDK quotes the price");
 
-        price_scale_case(decimals, scale).accepts();
-        price_scale_case(decimals, scale + 1).rejects(Assertion);
+        price_scale_case(decimals, scale).accepts(&context);
+        price_scale_case(decimals, scale + 1).rejects(&context, Assertion);
     }
 }
 
-#[test]
-fn price_scale_gives_power_of_ten() {
+#[simplex::unit]
+fn price_scale_gives_power_of_ten(context: TestContext<UnitMode>) {
     for (decimals, scale) in [(0, 1), (8, 100_000_000), (19, 10_000_000_000_000_000_000)] {
-        price_scale_case(decimals, scale).accepts();
+        price_scale_case(decimals, scale).accepts(&context);
     }
 }
 
 /// `10^decimals` above 19 decimals does not fit u64.
-#[test]
-fn price_scale_rejects_too_many_decimals() {
+#[simplex::unit]
+fn price_scale_rejects_too_many_decimals(context: TestContext<UnitMode>) {
     for decimals in [sdk_max_price_decimals() + 1, 31, 32, u32::MAX] {
         assert!(price_scale(decimals).is_err());
 
-        price_scale_case(decimals, 0).rejects(Assertion);
+        price_scale_case(decimals, 0).rejects(&context, Assertion);
     }
 }

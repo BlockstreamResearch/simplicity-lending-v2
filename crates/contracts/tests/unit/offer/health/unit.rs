@@ -1,8 +1,10 @@
+use simplex::Rejection::Assertion;
+use simplex::{TestContext, UnitMode};
+
 use lending_contracts_v2::lending_offer::CollateralPrice;
 use lending_contracts_v2::utils::rate::RATE_SCALE;
 
 use crate::support::case::DispatchCase;
-use crate::support::expect::Rejection::Assertion;
 
 use super::case::{self, Position};
 
@@ -62,16 +64,16 @@ fn positions() -> Vec<Position> {
     ]
 }
 
-#[test]
-fn rejects_unknown_function() {
+#[simplex::unit]
+fn rejects_unknown_function(context: TestContext<UnitMode>) {
     case::is_healthy_reference(at_loan_to_value())
         .unknown_function()
-        .rejects(Assertion);
+        .rejects(&context, Assertion);
 }
 
 /// The offer becomes liquidatable once the debt reaches the loan to value of the collateral value.
-#[test]
-fn becomes_liquidatable_at_loan_to_value() {
+#[simplex::unit]
+fn becomes_liquidatable_at_loan_to_value(context: TestContext<UnitMode>) {
     for (position, healthy) in [
         (at_loan_to_value(), false),
         (
@@ -83,29 +85,29 @@ fn becomes_liquidatable_at_loan_to_value() {
         ),
         (at_loan_to_value_with_decimals(), false),
     ] {
-        case::is_healthy(position, healthy).accepts();
-        case::is_liquidatable(position, !healthy).accepts();
+        case::is_healthy(position, healthy).accepts(&context);
+        case::is_liquidatable(position, !healthy).accepts(&context);
     }
 }
 
 // 0. is_healthy
-#[test]
-fn is_healthy_matches_sdk() {
+#[simplex::unit]
+fn is_healthy_matches_sdk(context: TestContext<UnitMode>) {
     for position in positions() {
         let case = case::is_healthy_reference(position);
 
-        case.accepts();
-        case.flipped().rejects(Assertion);
+        case.accepts(&context);
+        case.flipped().rejects(&context, Assertion);
     }
 }
 
 // 1. is_liquidatable
-#[test]
-fn is_liquidatable_matches_sdk() {
+#[simplex::unit]
+fn is_liquidatable_matches_sdk(context: TestContext<UnitMode>) {
     for position in positions() {
         let case = case::is_liquidatable_reference(position);
 
-        case.accepts();
-        case.flipped().rejects(Assertion);
+        case.accepts(&context);
+        case.flipped().rejects(&context, Assertion);
     }
 }

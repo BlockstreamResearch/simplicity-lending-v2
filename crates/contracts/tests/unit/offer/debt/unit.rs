@@ -1,9 +1,11 @@
+use simplex::Rejection::{self, Assertion, Unwrap};
+use simplex::{TestContext, UnitMode};
+
 use lending_contracts_v2::lending_offer::{LendingOfferStorageTuple, SECONDS_PER_YEAR};
 use lending_contracts_v2::utils::rate::RATE_SCALE;
 
 use crate::offer::samples::{accepted, distinct, repaid, with_state, with_terms};
 use crate::support::case::DispatchCase;
-use crate::support::expect::Rejection::{self, Assertion, PrunedBranch};
 
 use super::case::{self, Case};
 
@@ -11,22 +13,22 @@ const FIVE_PERCENT: u64 = RATE_SCALE / 20;
 
 /// The program accepts the SDK's value, and rejects another.
 #[track_caller]
-fn assert_amount_matches_sdk(case: Case) {
+fn assert_amount_matches_sdk(context: &TestContext<UnitMode>, case: Case) {
     assert!(case.sdk_accepts());
 
-    case.accepts();
+    case.accepts(context);
 
     let other = case.expected_amount().wrapping_add(1);
 
-    case.expect_amount(other).rejects(Assertion);
+    case.expect_amount(other).rejects(context, Assertion);
 }
 
 /// The SDK fails on the case, and the program rejects it for `reason`.
 #[track_caller]
-fn assert_rejects(case: Case, reason: Rejection) {
+fn assert_rejects(context: &TestContext<UnitMode>, case: Case, reason: Rejection) {
     assert!(!case.sdk_accepts());
 
-    case.rejects(reason);
+    case.rejects(context, reason);
 }
 
 fn acceptance_time() -> u64 {
@@ -37,22 +39,22 @@ fn last_repayment_time() -> u64 {
     repaid().state.last_repayment_time
 }
 
-#[test]
-fn rejects_unknown_function() {
+#[simplex::unit]
+fn rejects_unknown_function(context: TestContext<UnitMode>) {
     case::seconds_per_year_reference()
         .unknown_function()
-        .rejects(Assertion);
+        .rejects(&context, Assertion);
 }
 
 // 0. seconds_per_year
-#[test]
-fn seconds_per_year_matches_sdk() {
-    assert_amount_matches_sdk(case::seconds_per_year_reference());
+#[simplex::unit]
+fn seconds_per_year_matches_sdk(context: TestContext<UnitMode>) {
+    assert_amount_matches_sdk(&context, case::seconds_per_year_reference());
 }
 
 // 1. get_accumulated_fees
-#[test]
-fn accumulated_fees_matches_sdk() {
+#[simplex::unit]
+fn accumulated_fees_matches_sdk(context: TestContext<UnitMode>) {
     let time = acceptance_time();
 
     for (remaining_principal, interest_rate, start_time, end_time) in [
@@ -73,19 +75,22 @@ fn accumulated_fees_matches_sdk() {
             u64::MAX,
         ),
     ] {
-        assert_amount_matches_sdk(case::accumulated_fees_reference(
-            remaining_principal,
-            interest_rate,
-            start_time,
-            end_time,
-        ));
+        assert_amount_matches_sdk(
+            &context,
+            case::accumulated_fees_reference(
+                remaining_principal,
+                interest_rate,
+                start_time,
+                end_time,
+            ),
+        );
     }
 }
 
 /// The interest is the rate of the principal for each whole year, prorated by the second and
 /// rounded down.
-#[test]
-fn accumulated_fees_gives_annual_interest() {
+#[simplex::unit]
+fn accumulated_fees_gives_annual_interest(context: TestContext<UnitMode>) {
     for (remaining_principal, interest_rate, elapsed, interest) in [
         (1_000_000, FIVE_PERCENT, SECONDS_PER_YEAR, 50_000),
         (1_000_000, FIVE_PERCENT, SECONDS_PER_YEAR / 2, 25_000),
@@ -103,22 +108,23 @@ fn accumulated_fees_gives_annual_interest() {
 
         assert_eq!(case.expected_amount(), interest);
 
-        case.accepts();
+        case.accepts(&context);
     }
 }
 
-#[test]
-fn accumulated_fees_rejects_end_before_start() {
+#[simplex::unit]
+fn accumulated_fees_rejects_end_before_start(context: TestContext<UnitMode>) {
     for (start_time, end_time) in [(u64::MAX, 0), (acceptance_time(), acceptance_time() - 1)] {
         assert_rejects(
+            &context,
             case::accumulated_fees(1_000_000, FIVE_PERCENT, start_time, end_time),
-            PrunedBranch,
+            Unwrap,
         );
     }
 }
 
-#[test]
-fn accumulated_fees_rejects_overflow() {
+#[simplex::unit]
+fn accumulated_fees_rejects_overflow(context: TestContext<UnitMode>) {
     for (remaining_principal, interest_rate, end_time) in [
         // Just above u64
         (u64::MAX, RATE_SCALE, SECONDS_PER_YEAR + 1),
@@ -126,6 +132,7 @@ fn accumulated_fees_rejects_overflow() {
         (u64::MAX, u64::MAX, u64::MAX),
     ] {
         assert_rejects(
+            &context,
             case::accumulated_fees(remaining_principal, interest_rate, 0, end_time),
             Assertion,
         );
@@ -133,8 +140,8 @@ fn accumulated_fees_rejects_overflow() {
 }
 
 // 2. interest_start_time
-#[test]
-fn interest_start_time_matches_sdk() {
+#[simplex::unit]
+fn interest_start_time_matches_sdk(context: TestContext<UnitMode>) {
     for storage in [
         // From the acceptance until the first repayment
         accepted(),
@@ -142,13 +149,13 @@ fn interest_start_time_matches_sdk() {
         repaid(),
         distinct(),
     ] {
-        assert_amount_matches_sdk(case::interest_start_time_reference(&storage));
+        assert_amount_matches_sdk(&context, case::interest_start_time_reference(&storage));
     }
 }
 
 // 3. accrued_interest
-#[test]
-fn accrued_interest_matches_sdk() {
+#[simplex::unit]
+fn accrued_interest_matches_sdk(context: TestContext<UnitMode>) {
     for (storage, now) in [
         (accepted(), acceptance_time() + SECONDS_PER_YEAR),
         (repaid(), last_repayment_time() + 12_345),
@@ -162,12 +169,12 @@ fn accrued_interest_matches_sdk() {
             last_repayment_time() + SECONDS_PER_YEAR,
         ),
     ] {
-        assert_amount_matches_sdk(case::accrued_interest_reference(&storage, now));
+        assert_amount_matches_sdk(&context, case::accrued_interest_reference(&storage, now));
     }
 }
 
-#[test]
-fn accrued_interest_rejects() {
+#[simplex::unit]
+fn accrued_interest_rejects(context: TestContext<UnitMode>) {
     let over_repaid = with_state(repaid(), |state| {
         state.already_repaid_principal = repaid().terms.principal_amount + 1;
     });
@@ -178,13 +185,14 @@ fn accrued_interest_rejects() {
 
     for (storage, now, reason) in [
         // Before the interest start time
-        (repaid(), last_repayment_time() - 1, PrunedBranch),
+        (repaid(), last_repayment_time() - 1, Unwrap),
         // More principal repaid than lent
-        (over_repaid, last_repayment_time(), PrunedBranch),
+        (over_repaid, last_repayment_time(), Unwrap),
         // The interest does not fit a u64
         (overflowing, acceptance_time() + SECONDS_PER_YEAR, Assertion),
     ] {
         assert_rejects(
+            &context,
             case::accrued_interest(LendingOfferStorageTuple::from(&storage), now),
             reason,
         );
@@ -192,8 +200,8 @@ fn accrued_interest_rejects() {
 }
 
 // 4. interest_due
-#[test]
-fn interest_due_matches_sdk() {
+#[simplex::unit]
+fn interest_due_matches_sdk(context: TestContext<UnitMode>) {
     for (storage, now) in [
         (accepted(), acceptance_time() + SECONDS_PER_YEAR),
         // The unpaid interest of the earlier periods counts
@@ -205,21 +213,22 @@ fn interest_due_matches_sdk() {
             last_repayment_time(),
         ),
     ] {
-        assert_amount_matches_sdk(case::interest_due_reference(&storage, now));
+        assert_amount_matches_sdk(&context, case::interest_due_reference(&storage, now));
     }
 }
 
-#[test]
-fn interest_due_rejects() {
+#[simplex::unit]
+fn interest_due_rejects(context: TestContext<UnitMode>) {
     let storage = with_state(repaid(), |state| state.unpaid_interest = u64::MAX);
 
     for (now, reason) in [
         // Before the interest start time
-        (last_repayment_time() - 1, PrunedBranch),
+        (last_repayment_time() - 1, Unwrap),
         // The unpaid and the accrued interest overflow u64
-        (last_repayment_time() + SECONDS_PER_YEAR, PrunedBranch),
+        (last_repayment_time() + SECONDS_PER_YEAR, Unwrap),
     ] {
         assert_rejects(
+            &context,
             case::interest_due(LendingOfferStorageTuple::from(&storage), now),
             reason,
         );
@@ -227,8 +236,8 @@ fn interest_due_rejects() {
 }
 
 // 5. current_debt
-#[test]
-fn current_debt_matches_sdk() {
+#[simplex::unit]
+fn current_debt_matches_sdk(context: TestContext<UnitMode>) {
     let fully_repaid = with_state(repaid(), |state| {
         state.already_repaid_principal = repaid().terms.principal_amount;
     });
@@ -241,12 +250,15 @@ fn current_debt_matches_sdk() {
         // The debt reaches the top of u64
         (repaid(), u64::MAX - repaid().remaining_principal().unwrap()),
     ] {
-        assert_amount_matches_sdk(case::current_debt_reference(&storage, interest_due));
+        assert_amount_matches_sdk(
+            &context,
+            case::current_debt_reference(&storage, interest_due),
+        );
     }
 }
 
-#[test]
-fn current_debt_rejects() {
+#[simplex::unit]
+fn current_debt_rejects(context: TestContext<UnitMode>) {
     let over_repaid = with_state(repaid(), |state| {
         state.already_repaid_principal = repaid().terms.principal_amount + 1;
     });
@@ -261,15 +273,16 @@ fn current_debt_rejects() {
         (over_repaid, 0),
     ] {
         assert_rejects(
+            &context,
             case::current_debt(LendingOfferStorageTuple::from(&storage), interest_due),
-            PrunedBranch,
+            Unwrap,
         );
     }
 }
 
 // 6. debt_at
-#[test]
-fn debt_at_matches_sdk() {
+#[simplex::unit]
+fn debt_at_matches_sdk(context: TestContext<UnitMode>) {
     for (storage, now) in [
         (accepted(), acceptance_time() + 30 * 24 * 60 * 60),
         (repaid(), last_repayment_time()),
@@ -280,7 +293,7 @@ fn debt_at_matches_sdk() {
 
         assert!(case.sdk_accepts());
 
-        case.accepts();
+        case.accepts(&context);
 
         for (other_interest_due, other_current_debt) in [
             (interest_due + 1, current_debt),
@@ -288,13 +301,13 @@ fn debt_at_matches_sdk() {
         ] {
             case.clone()
                 .expect_debt(other_interest_due, other_current_debt)
-                .rejects(Assertion);
+                .rejects(&context, Assertion);
         }
     }
 }
 
-#[test]
-fn debt_at_rejects() {
+#[simplex::unit]
+fn debt_at_rejects(context: TestContext<UnitMode>) {
     // The interest due fits, the debt with the principal does not
     let overflowing_debt = with_state(repaid(), |state| {
         state.unpaid_interest = u64::MAX - repaid().remaining_principal().unwrap() + 1;
@@ -306,8 +319,9 @@ fn debt_at_rejects() {
         (overflowing_debt, last_repayment_time()),
     ] {
         assert_rejects(
+            &context,
             case::debt_at(LendingOfferStorageTuple::from(&storage), now),
-            PrunedBranch,
+            Unwrap,
         );
     }
 }

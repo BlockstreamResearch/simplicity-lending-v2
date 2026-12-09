@@ -104,7 +104,6 @@ fn assert_liquidated(
 }
 
 #[simplex::test]
-#[ignore = "simplicity-lang 0.9 encodes the pruned program of a liquidation without a vault without maximal sharing, so the node rejects it"]
 fn unlocks_when_lender_liquidates_after_term(context: TestContext) -> anyhow::Result<()> {
     for offer_type in OfferType::ALL {
         let fixture = ActiveFixture::deploy(&context, offer_type)?;
@@ -146,7 +145,6 @@ fn unlocks_when_lender_liquidation_closes_vault(context: TestContext) -> anyhow:
 
 /// The lender liquidates only once the term is over: not at its last moment, right after it.
 #[simplex::test]
-#[ignore = "simplicity-lang 0.9 encodes the pruned program of a liquidation without a vault without maximal sharing, so the node rejects it"]
 fn unlocks_only_after_term(context: TestContext) -> anyhow::Result<()> {
     let fixture = ActiveFixture::deploy(&context, OfferType::Borrower)?;
 

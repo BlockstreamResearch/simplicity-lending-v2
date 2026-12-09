@@ -1,6 +1,8 @@
+use simplex::Rejection::Assertion;
 use simplex::provider::SimplicityNetwork;
 use simplex::simplicityhl::elements::AssetId;
 use simplex::utils::hash_script;
+use simplex::{TestContext, UnitMode};
 
 use lending_contracts_v2::artifacts::tests::utils::storage::StorageProgram;
 use lending_contracts_v2::artifacts::tests::utils::storage::derived_storage::{
@@ -12,7 +14,6 @@ use lending_contracts_v2::lender_principal_vault::{
 use lending_contracts_v2::lending_offer::LendingOfferParameters;
 
 use crate::support::case::DispatchCase;
-use crate::support::expect::Rejection::Assertion;
 use crate::vault::samples::{distinct, fresh, saturated};
 
 /// The functions of the test program: the slot leaf of a value of each type, and the script hash of
@@ -157,63 +158,63 @@ fn bool_slot(value: bool) -> [u8; 32] {
     u64_slot(u64::from(value))
 }
 
-#[test]
-fn rejects_unknown_function() {
+#[simplex::unit]
+fn rejects_unknown_function(context: TestContext<UnitMode>) {
     claim_u256([0; 32], [0; 32])
         .unknown_function()
-        .rejects(Assertion);
+        .rejects(&context, Assertion);
 }
 
 // 0. get_u256_slot_leaf
-#[test]
-fn u256_slot_leaf_matches_storage() {
+#[simplex::unit]
+fn u256_slot_leaf_matches_storage(context: TestContext<UnitMode>) {
     let pattern: [u8; 32] = std::array::from_fn(|index| index as u8);
 
     for slot in [[0; 32], [0xff; 32], pattern] {
-        claim_u256(slot, slot).accepts();
+        claim_u256(slot, slot).accepts(&context);
 
         for byte in [0, 31] {
             let mut other = slot;
             other[byte] ^= 1;
 
-            claim_u256(slot, other).rejects(Assertion);
+            claim_u256(slot, other).rejects(&context, Assertion);
         }
     }
 }
 
 // 1. get_bool_slot_leaf
-#[test]
-fn bool_slot_leaf_matches_storage() {
+#[simplex::unit]
+fn bool_slot_leaf_matches_storage(context: TestContext<UnitMode>) {
     for value in [false, true] {
-        claim_bool(bool_slot(value), value).accepts();
-        claim_bool(bool_slot(value), !value).rejects(Assertion);
+        claim_bool(bool_slot(value), value).accepts(&context);
+        claim_bool(bool_slot(value), !value).rejects(&context, Assertion);
     }
 }
 
 // 2. get_u64_slot_leaf
-#[test]
-fn u64_slot_leaf_matches_storage() {
+#[simplex::unit]
+fn u64_slot_leaf_matches_storage(context: TestContext<UnitMode>) {
     for value in [0, 1, u64::MAX, 0x0102_0304_0506_0708] {
         let slot = u64_slot(value);
 
-        claim_u64(slot, value).accepts();
-        claim_u64(slot, value ^ 1).rejects(Assertion);
-        claim_u64(slot, value.swap_bytes() ^ 1).rejects(Assertion);
+        claim_u64(slot, value).accepts(&context);
+        claim_u64(slot, value ^ 1).rejects(&context, Assertion);
+        claim_u64(slot, value.swap_bytes() ^ 1).rejects(&context, Assertion);
     }
 }
 
-#[test]
-fn u64_slot_leaf_takes_only_low_bytes_as_value() {
+#[simplex::unit]
+fn u64_slot_leaf_takes_only_low_bytes_as_value(context: TestContext<UnitMode>) {
     let mut slot = u64_slot(7);
     slot[0] = 1;
 
-    claim_u64(slot, 7).rejects(Assertion);
+    claim_u64(slot, 7).rejects(&context, Assertion);
 }
 
 // 3. get_script_hash_with_single_slot
 /// The script hash the test program has when it holds the slot.
-#[test]
-fn script_hash_with_single_slot_matches_holding_program() {
+#[simplex::unit]
+fn script_hash_with_single_slot_matches_holding_program(context: TestContext<UnitMode>) {
     let network = SimplicityNetwork::default_regtest();
     let program = StorageProgram::new(StorageArguments::default());
     let tapleaf_hash = program.get_tapleaf_hash();
@@ -223,22 +224,24 @@ fn script_hash_with_single_slot_matches_holding_program() {
         holding.set_storage_at(0, slot);
         let expected_hash = holding.get_script_hash(&network);
 
-        script_hash_with_single_slot(tapleaf_hash, slot, expected_hash).accepts();
-        script_hash_with_single_slot(tapleaf_hash, flipped(slot), expected_hash).rejects(Assertion);
-        script_hash_with_single_slot(flipped(tapleaf_hash), slot, expected_hash).rejects(Assertion);
+        script_hash_with_single_slot(tapleaf_hash, slot, expected_hash).accepts(&context);
+        script_hash_with_single_slot(tapleaf_hash, flipped(slot), expected_hash)
+            .rejects(&context, Assertion);
+        script_hash_with_single_slot(flipped(tapleaf_hash), slot, expected_hash)
+            .rejects(&context, Assertion);
     }
 }
 
 /// The script hash the offer computes for a vault is the one of the vault the SDK builds.
-#[test]
-fn script_hash_with_single_slot_matches_sdk_vault() {
+#[simplex::unit]
+fn script_hash_with_single_slot_matches_sdk_vault(context: TestContext<UnitMode>) {
     for storage in [fresh(), distinct(), saturated()] {
         let case = vault_script_hash_reference(&storage);
 
-        case.accepts();
+        case.accepts(&context);
 
         let mut other = case.clone();
         other.witness.expected_hash = flipped(case.witness.expected_hash);
-        other.rejects(Assertion);
+        other.rejects(&context, Assertion);
     }
 }

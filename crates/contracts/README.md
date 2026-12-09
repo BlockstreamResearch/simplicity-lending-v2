@@ -24,7 +24,9 @@ simplex build
 ## Tests
 
 ```bash
-simplex test                # contract tests (spins up a local regtest)
-simplex test --no-simplex   # unit tests
-simplex test --fuzz         # fuzz tests
+simplex test                      # contract tests (spins up a local regtest) and unit tests
+simplex test --target contracts   # only contract tests
+simplex test --unit               # only unit tests of the contract libraries, no node
+simplex test --fuzz               # fuzz tests
+simplex test --no-simplex         # plain Rust tests of the SDK
 ```

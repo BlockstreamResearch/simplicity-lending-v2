@@ -1,7 +1,6 @@
 use simplex::fuzz::FuzzProgramTrait;
 use simplex::program::ProgramSchema;
-
-use crate::support::expect::{self, Rejection};
+use simplex::{Rejection, TestContext, UnitMode};
 
 /// The witness of the program a case runs on.
 pub type WitnessOf<C> = <<C as DispatchCase>::Program as ProgramSchema>::Witness;
@@ -16,12 +15,12 @@ pub trait DispatchCase: Clone + 'static {
     fn witness(&self) -> WitnessOf<Self>;
 
     #[track_caller]
-    fn accepts(&self) {
-        expect::accepts(self.program().as_ref(), self.witness());
+    fn accepts(&self, context: &TestContext<UnitMode>) {
+        context.accepts(self.program(), self.witness());
     }
 
     #[track_caller]
-    fn rejects(&self, reason: Rejection) {
-        expect::rejects(self.program().as_ref(), self.witness(), reason);
+    fn rejects(&self, context: &TestContext<UnitMode>, reason: Rejection) {
+        context.rejects_with(self.program(), self.witness(), reason);
     }
 }

@@ -33,13 +33,13 @@ jobs:
       - name: Build contracts
         uses: ./.github/actions/build-contracts
 
-      - name: Run contract tests
+      - name: Run contract and unit tests
         working-directory: crates/contracts
-        run: ../../.github/scripts/simplex-test.sh contracts --test-threads 4
+        run: ../../.github/scripts/simplex-test.sh tests --test-threads 4
 
-      - name: Run unit tests
+      - name: Run plain Rust tests
         working-directory: crates/contracts
-        run: ../../.github/scripts/simplex-test.sh unit --test-threads 4 --no-simplex
+        run: ../../.github/scripts/simplex-test.sh plain --test-threads 4 --no-simplex
 
       - name: Run fuzz tests
         working-directory: crates/contracts

@@ -1,19 +1,21 @@
+use simplex::Rejection::{Assertion, Unwrap};
+use simplex::{TestContext, UnitMode};
+
 use lending_contracts_v2::lending_offer::{LendingOfferStorage, LendingOfferStorageTuple};
 
 use crate::offer::samples::{
     accepted, distinct, each_field_changed, pending, repaid, saturated, with_state, with_terms,
 };
 use crate::support::case::DispatchCase;
-use crate::support::expect::Rejection::{Assertion, PrunedBranch};
 
 use super::case::{self, Case};
 
 /// The program accepts the SDK's value, and rejects any other.
 #[track_caller]
-fn assert_amount_matches_sdk(case: Case) {
+fn assert_amount_matches_sdk(context: &TestContext<UnitMode>, case: Case) {
     assert!(case.sdk_accepts());
 
-    case.accepts();
+    case.accepts(context);
 
     let expected_amount = case.expected_amount();
 
@@ -21,89 +23,91 @@ fn assert_amount_matches_sdk(case: Case) {
         expected_amount.wrapping_add(1),
         expected_amount.wrapping_sub(1),
     ] {
-        case.clone().expect_amount(other).rejects(Assertion);
+        case.clone()
+            .expect_amount(other)
+            .rejects(context, Assertion);
     }
 }
 
 /// The program accepts the SDK's storage after the transition, and rejects it with any field
 /// changed.
 #[track_caller]
-fn assert_transition_matches_sdk(case: Case) {
+fn assert_transition_matches_sdk(context: &TestContext<UnitMode>, case: Case) {
     assert!(case.sdk_accepts());
 
-    case.accepts();
+    case.accepts(context);
 
     for other in each_field_changed(&LendingOfferStorage::from(case.expected_storage())) {
         case.clone()
             .expect_storage(LendingOfferStorageTuple::from(&other))
-            .rejects(Assertion);
+            .rejects(context, Assertion);
     }
 }
 
 /// The SDK fails on the case, and the program rejects it on the overflow.
 #[track_caller]
-fn assert_overflows(case: Case) {
+fn assert_overflows(context: &TestContext<UnitMode>, case: Case) {
     assert!(!case.sdk_accepts());
 
-    case.rejects(PrunedBranch);
+    case.rejects(context, Unwrap);
 }
 
-#[test]
-fn rejects_unknown_function() {
+#[simplex::unit]
+fn rejects_unknown_function(context: TestContext<UnitMode>) {
     case::getters(&distinct())
         .unknown_function()
-        .rejects(Assertion);
+        .rejects(&context, Assertion);
 }
 
 // 0. storage_hash
-#[test]
-fn storage_hash_matches_sdk() {
+#[simplex::unit]
+fn storage_hash_matches_sdk(context: TestContext<UnitMode>) {
     for storage in [pending(), repaid(), distinct(), saturated()] {
         let mut other = storage.storage_hash();
         other[0] ^= 1;
 
-        case::storage_hash_reference(&storage).accepts();
+        case::storage_hash_reference(&storage).accepts(&context);
         case::storage_hash_reference(&storage)
             .expect_hash(other)
-            .rejects(Assertion);
+            .rejects(&context, Assertion);
     }
 }
 
-#[test]
-fn storage_hash_covers_every_field() {
+#[simplex::unit]
+fn storage_hash_covers_every_field(context: TestContext<UnitMode>) {
     let storage = distinct();
 
     for other in each_field_changed(&storage) {
         case::storage_hash_reference(&storage)
             .with_storage(LendingOfferStorageTuple::from(&other))
-            .rejects(Assertion);
+            .rejects(&context, Assertion);
     }
 }
 
 // 1. assert_storage_with_current
 /// The SDK's storage slot gives the script the program checks the claimed storage against.
-#[test]
-fn current_storage_matches_sdk_slots() {
+#[simplex::unit]
+fn current_storage_matches_sdk_slots(context: TestContext<UnitMode>) {
     for storage in [pending(), repaid(), distinct(), saturated()] {
-        case::current_storage(&storage).accepts();
+        case::current_storage(&storage).accepts(&context);
 
         for other in each_field_changed(&storage) {
             case::current_storage(&storage)
                 .with_storage(LendingOfferStorageTuple::from(&other))
-                .rejects(Assertion);
+                .rejects(&context, Assertion);
         }
     }
 }
 
 // 2. getters
-#[test]
-fn getters_return_their_fields() {
-    case::getters(&distinct()).accepts();
+#[simplex::unit]
+fn getters_return_their_fields(context: TestContext<UnitMode>) {
+    case::getters(&distinct()).accepts(&context);
 }
 
 // 3. get_locked_collateral
-#[test]
-fn locked_collateral_matches_sdk() {
+#[simplex::unit]
+fn locked_collateral_matches_sdk(context: TestContext<UnitMode>) {
     for storage in [
         pending(),
         repaid(),
@@ -113,25 +117,25 @@ fn locked_collateral_matches_sdk() {
         }),
         saturated(),
     ] {
-        assert_amount_matches_sdk(case::locked_collateral_reference(&storage));
+        assert_amount_matches_sdk(&context, case::locked_collateral_reference(&storage));
     }
 }
 
-#[test]
-fn locked_collateral_rejects_underflow() {
+#[simplex::unit]
+fn locked_collateral_rejects_underflow(context: TestContext<UnitMode>) {
     let storage = with_state(repaid(), |state| {
         state.unlocked_collateral_amount = repaid().terms.collateral_amount + 1;
     });
 
-    assert_overflows(case::locked_collateral(
-        LendingOfferStorageTuple::from(&storage),
-        0,
-    ));
+    assert_overflows(
+        &context,
+        case::locked_collateral(LendingOfferStorageTuple::from(&storage), 0),
+    );
 }
 
 // 4. get_remaining_principal
-#[test]
-fn remaining_principal_matches_sdk() {
+#[simplex::unit]
+fn remaining_principal_matches_sdk(context: TestContext<UnitMode>) {
     for storage in [
         pending(),
         repaid(),
@@ -141,25 +145,25 @@ fn remaining_principal_matches_sdk() {
         }),
         saturated(),
     ] {
-        assert_amount_matches_sdk(case::remaining_principal_reference(&storage));
+        assert_amount_matches_sdk(&context, case::remaining_principal_reference(&storage));
     }
 }
 
-#[test]
-fn remaining_principal_rejects_underflow() {
+#[simplex::unit]
+fn remaining_principal_rejects_underflow(context: TestContext<UnitMode>) {
     let storage = with_state(repaid(), |state| {
         state.already_repaid_principal = repaid().terms.principal_amount + 1;
     });
 
-    assert_overflows(case::remaining_principal(
-        LendingOfferStorageTuple::from(&storage),
-        0,
-    ));
+    assert_overflows(
+        &context,
+        case::remaining_principal(LendingOfferStorageTuple::from(&storage), 0),
+    );
 }
 
 // 5. get_offer_end_time
-#[test]
-fn offer_end_time_matches_sdk() {
+#[simplex::unit]
+fn offer_end_time_matches_sdk(context: TestContext<UnitMode>) {
     for storage in [
         pending(),
         repaid(),
@@ -168,25 +172,25 @@ fn offer_end_time_matches_sdk() {
             terms.offer_duration = u64::MAX - repaid().state.offer_acceptance_time;
         }),
     ] {
-        assert_amount_matches_sdk(case::offer_end_time_reference(&storage));
+        assert_amount_matches_sdk(&context, case::offer_end_time_reference(&storage));
     }
 }
 
-#[test]
-fn offer_end_time_rejects_overflow() {
+#[simplex::unit]
+fn offer_end_time_rejects_overflow(context: TestContext<UnitMode>) {
     let storage = with_terms(repaid(), |terms| {
         terms.offer_duration = u64::MAX - repaid().state.offer_acceptance_time + 1;
     });
 
-    assert_overflows(case::offer_end_time(
-        LendingOfferStorageTuple::from(&storage),
-        0,
-    ));
+    assert_overflows(
+        &context,
+        case::offer_end_time(LendingOfferStorageTuple::from(&storage), 0),
+    );
 }
 
 // 6. with_acceptance
-#[test]
-fn with_acceptance_matches_sdk() {
+#[simplex::unit]
+fn with_acceptance_matches_sdk(context: TestContext<UnitMode>) {
     for (storage, acceptance_time) in [
         (pending(), 1_700_000_000),
         (pending(), 0),
@@ -194,13 +198,16 @@ fn with_acceptance_matches_sdk() {
         // Only the activity and the acceptance time change
         (distinct(), 7),
     ] {
-        assert_transition_matches_sdk(case::with_acceptance_reference(&storage, acceptance_time));
+        assert_transition_matches_sdk(
+            &context,
+            case::with_acceptance_reference(&storage, acceptance_time),
+        );
     }
 }
 
 // 7. with_repayment
-#[test]
-fn with_repayment_matches_sdk() {
+#[simplex::unit]
+fn with_repayment_matches_sdk(context: TestContext<UnitMode>) {
     let accepted = accepted();
 
     for (storage, repayment_time, repaid_principal, collateral_to_unlock, unpaid_interest) in [
@@ -222,23 +229,26 @@ fn with_repayment_matches_sdk() {
             0,
         ),
     ] {
-        assert_transition_matches_sdk(case::with_repayment_reference(
-            &storage,
-            repayment_time,
-            repaid_principal,
-            collateral_to_unlock,
-            unpaid_interest,
-        ));
+        assert_transition_matches_sdk(
+            &context,
+            case::with_repayment_reference(
+                &storage,
+                repayment_time,
+                repaid_principal,
+                collateral_to_unlock,
+                unpaid_interest,
+            ),
+        );
     }
 }
 
-#[test]
-fn with_repayment_rejects_overflow() {
+#[simplex::unit]
+fn with_repayment_rejects_overflow(context: TestContext<UnitMode>) {
     let storage = LendingOfferStorageTuple::from(&with_state(repaid(), |state| {
         state.unlocked_collateral_amount = u64::MAX;
         state.already_repaid_principal = u64::MAX;
     }));
 
-    assert_overflows(case::with_repayment(storage, 0, 1, 0, 0));
-    assert_overflows(case::with_repayment(storage, 0, 0, 1, 0));
+    assert_overflows(&context, case::with_repayment(storage, 0, 1, 0, 0));
+    assert_overflows(&context, case::with_repayment(storage, 0, 0, 1, 0));
 }

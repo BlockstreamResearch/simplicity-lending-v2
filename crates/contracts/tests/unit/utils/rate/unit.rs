@@ -1,20 +1,22 @@
+use simplex::Rejection::Assertion;
+use simplex::{TestContext, UnitMode};
+
 use lending_contracts_v2::utils::rate::RATE_SCALE;
 
 use crate::support::case::DispatchCase;
-use crate::support::expect::Rejection::Assertion;
 
 use super::case;
 
-#[test]
-fn rejects_unknown_function() {
+#[simplex::unit]
+fn rejects_unknown_function(context: TestContext<UnitMode>) {
     case::rate_scale(RATE_SCALE)
         .unknown_function()
-        .rejects(Assertion);
+        .rejects(&context, Assertion);
 }
 
 // 0. apply_rate
-#[test]
-fn apply_rate_matches_sdk() {
+#[simplex::unit]
+fn apply_rate_matches_sdk(context: TestContext<UnitMode>) {
     for (amount, rate) in [
         // Nothing to take
         (0, 30_000),
@@ -33,26 +35,26 @@ fn apply_rate_matches_sdk() {
 
         assert!(case.sdk_accepts());
 
-        case.accepts();
-        case.off_by_one().rejects(Assertion);
+        case.accepts(&context);
+        case.off_by_one().rejects(&context, Assertion);
     }
 }
 
 /// The result does not fit u64 at a rate above 100%.
-#[test]
-fn apply_rate_rejects_overflow() {
+#[simplex::unit]
+fn apply_rate_rejects_overflow(context: TestContext<UnitMode>) {
     for (amount, rate) in [(u64::MAX, RATE_SCALE + 1), (u64::MAX, u64::MAX)] {
         let case = case::apply_rate(amount, rate, u64::MAX);
 
         assert!(!case.sdk_accepts());
 
-        case.rejects(Assertion);
+        case.rejects(&context, Assertion);
     }
 }
 
 // 1. rate_scale
-#[test]
-fn rate_scale_is_one_hundred_percent() {
-    case::rate_scale(RATE_SCALE).accepts();
-    case::rate_scale(RATE_SCALE - 1).rejects(Assertion);
+#[simplex::unit]
+fn rate_scale_is_one_hundred_percent(context: TestContext<UnitMode>) {
+    case::rate_scale(RATE_SCALE).accepts(&context);
+    case::rate_scale(RATE_SCALE - 1).rejects(&context, Assertion);
 }

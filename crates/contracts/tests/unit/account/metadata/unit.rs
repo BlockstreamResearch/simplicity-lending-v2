@@ -1,9 +1,11 @@
+use simplex::Rejection::Assertion;
+use simplex::{TestContext, UnitMode};
+
 use lending_contracts_v2::lending_account::OfferCreationParamsTuple;
 use lending_contracts_v2::lending_offer::{OfferType, SECONDS_PER_YEAR};
 use lending_contracts_v2::utils::rate::RATE_SCALE;
 
 use crate::support::case::DispatchCase;
-use crate::support::expect::Rejection::Assertion;
 
 use super::case;
 
@@ -46,101 +48,105 @@ fn with_term_changed(params: OfferCreationParamsTuple, index: usize) -> OfferCre
     (terms[0], terms[1], terms[2], terms[3])
 }
 
-#[test]
-fn rejects_unknown_function() {
+#[simplex::unit]
+fn rejects_unknown_function(context: TestContext<UnitMode>) {
     case::metadata_len_reference()
         .unknown_function()
-        .rejects(Assertion);
+        .rejects(&context, Assertion);
 }
 
 // 0. metadata_len
-#[test]
-fn metadata_len_matches_sdk() {
+#[simplex::unit]
+fn metadata_len_matches_sdk(context: TestContext<UnitMode>) {
     let case = case::metadata_len_reference();
     let expected_len = case.expected_len();
 
-    case.accepts();
+    case.accepts(&context);
 
     for other in [expected_len.wrapping_add(1), expected_len.wrapping_sub(1)] {
-        case.clone().expect_len(other).rejects(Assertion);
+        case.clone().expect_len(other).rejects(&context, Assertion);
     }
 }
 
 // 1. contract_id
-#[test]
-fn contract_id_matches_sdk() {
+#[simplex::unit]
+fn contract_id_matches_sdk(context: TestContext<UnitMode>) {
     for tapleaf_hash in hashes() {
         let case = case::contract_id_reference(tapleaf_hash);
         let expected_contract_id = case.expected_contract_id();
 
-        case.accepts();
+        case.accepts(&context);
 
         for other in [
             expected_contract_id.wrapping_add(1),
             expected_contract_id.wrapping_sub(1),
         ] {
-            case.clone().expect_contract_id(other).rejects(Assertion);
+            case.clone()
+                .expect_contract_id(other)
+                .rejects(&context, Assertion);
         }
     }
 }
 
 /// The contract ID is the first 4 bytes of the tapleaf hash, and only them.
-#[test]
-fn contract_id_takes_first_four_bytes() {
+#[simplex::unit]
+fn contract_id_takes_first_four_bytes(context: TestContext<UnitMode>) {
     for tapleaf_hash in hashes() {
         let case = case::contract_id_reference(tapleaf_hash);
 
         for byte in 0..4 {
             case.clone()
                 .with_tapleaf_hash(flipped(case.tapleaf_hash(), byte))
-                .rejects(Assertion);
+                .rejects(&context, Assertion);
         }
 
         for byte in 4..32 {
             case.clone()
                 .with_tapleaf_hash(flipped(case.tapleaf_hash(), byte))
-                .accepts();
+                .accepts(&context);
         }
     }
 }
 
 // 2. metadata_script_hash
-#[test]
-fn metadata_script_hash_matches_sdk() {
+#[simplex::unit]
+fn metadata_script_hash_matches_sdk(context: TestContext<UnitMode>) {
     for contract_id in [0, u32::MAX, 0x0102_0304] {
         for offer_type in OfferType::ALL {
             for params in params() {
                 let case = case::metadata_script_hash_reference(contract_id, offer_type, params);
                 let expected_hash = case.expected_hash();
 
-                case.accepts();
+                case.accepts(&context);
                 case.expect_hash(flipped(expected_hash, 0))
-                    .rejects(Assertion);
+                    .rejects(&context, Assertion);
             }
         }
     }
 }
 
-#[test]
-fn metadata_script_hash_covers_every_field() {
+#[simplex::unit]
+fn metadata_script_hash_covers_every_field(context: TestContext<UnitMode>) {
     for offer_type in OfferType::ALL {
         for params in params() {
             let case = case::metadata_script_hash_reference(0x0102_0304, offer_type, params);
 
             case.clone()
                 .with_contract_id(case.contract_id() ^ 1)
-                .rejects(Assertion);
+                .rejects(&context, Assertion);
 
             let other_type = match offer_type {
                 OfferType::Borrower => OfferType::Lender,
                 OfferType::Lender => OfferType::Borrower,
             };
-            case.clone().with_offer_type(other_type).rejects(Assertion);
+            case.clone()
+                .with_offer_type(other_type)
+                .rejects(&context, Assertion);
 
             for term in 0..4 {
                 case.clone()
                     .with_params(with_term_changed(case.params(), term))
-                    .rejects(Assertion);
+                    .rejects(&context, Assertion);
             }
         }
     }

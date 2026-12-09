@@ -1,4 +1,4 @@
-use simplex::program::{Program, ProgramError, ProgramTrait};
+use simplex::program::Program;
 use simplex::provider::SimplicityNetwork;
 use simplex::simplicityhl::WitnessValues;
 use simplex::simplicityhl::elements::{OutPoint, Script, Txid};
@@ -8,7 +8,8 @@ const AMOUNT: u64 = 1_000;
 
 /// A transaction whose only input spends a UTXO locked by `program`.
 ///
-/// Unit programs do not look at the transaction, it only gives them an environment to run in.
+/// The template transaction of the fuzz scenarios: unit programs do not look at it, it only gives
+/// them an environment to run in.
 pub fn spend(
     program: &Program,
     witness: impl Into<WitnessValues>,
@@ -31,16 +32,4 @@ pub fn spend(
     ft.add_output(PartialOutput::new(Script::from(vec![0x51]), AMOUNT, asset));
 
     ft
-}
-
-/// Runs `program` on `witness` without a node.
-pub fn run(program: &Program, witness: impl Into<WitnessValues>) -> Result<(), ProgramError> {
-    let network = SimplicityNetwork::default_regtest();
-    let witness = witness.into();
-
-    let (pst, _) = spend(program, witness.clone(), network)
-        .extract_pst()
-        .expect("the unit transaction is explicit");
-
-    program.finalize(&pst, &witness, 0, &network).map(|_| ())
 }

@@ -1,6 +1,8 @@
+use simplex::Rejection::Assertion;
 use simplex::provider::SimplicityNetwork;
 use simplex::simplicityhl::elements::AssetId;
 use simplex::utils::hash_script;
+use simplex::{TestContext, UnitMode};
 
 use lending_contracts_v2::artifacts::tests::utils::auth::AuthProgram;
 use lending_contracts_v2::artifacts::tests::utils::auth::derived_auth::{
@@ -10,7 +12,6 @@ use lending_contracts_v2::asset_auth::{AssetAuth, AssetAuthStorage};
 use lending_contracts_v2::script_auth::{ScriptAuth, ScriptAuthStorage};
 
 use crate::support::case::DispatchCase;
-use crate::support::expect::Rejection::Assertion;
 
 /// The functions of the test program, the script hash of an auth contract that a contract computes
 /// to lock an output under it.
@@ -124,43 +125,43 @@ fn asset_auth_reference(auth_asset_id: [u8; 32]) -> Case {
     case
 }
 
-#[test]
-fn rejects_unknown_function() {
+#[simplex::unit]
+fn rejects_unknown_function(context: TestContext<UnitMode>) {
     script_auth_reference([0; 32])
         .unknown_function()
-        .rejects(Assertion);
+        .rejects(&context, Assertion);
 }
 
 // 0. script_auth_script_hash
-#[test]
-fn script_auth_script_hash_matches_sdk() {
+#[simplex::unit]
+fn script_auth_script_hash_matches_sdk(context: TestContext<UnitMode>) {
     for auth_script_hash in auth_values() {
         let case = script_auth_reference(auth_script_hash);
         let expected_hash = case.witness.expected_hash;
 
-        case.accepts();
+        case.accepts(&context);
         case.clone()
             .expect_hash(flipped(expected_hash))
-            .rejects(Assertion);
+            .rejects(&context, Assertion);
         // The AssetAuth tapleaf gives another script
         case.with_tapleaf_hash(AssetAuth::tapleaf_hash())
-            .rejects(Assertion);
+            .rejects(&context, Assertion);
     }
 }
 
 // 1. asset_auth_script_hash
-#[test]
-fn asset_auth_script_hash_matches_sdk() {
+#[simplex::unit]
+fn asset_auth_script_hash_matches_sdk(context: TestContext<UnitMode>) {
     for auth_asset_id in auth_values() {
         let case = asset_auth_reference(auth_asset_id);
         let expected_hash = case.witness.expected_hash;
 
-        case.accepts();
+        case.accepts(&context);
         case.clone()
             .expect_hash(flipped(expected_hash))
-            .rejects(Assertion);
+            .rejects(&context, Assertion);
         // The ScriptAuth tapleaf gives another script
         case.with_tapleaf_hash(ScriptAuth::tapleaf_hash())
-            .rejects(Assertion);
+            .rejects(&context, Assertion);
     }
 }

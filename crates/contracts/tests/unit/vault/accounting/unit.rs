@@ -1,23 +1,25 @@
+use simplex::Rejection::{Assertion, Unwrap};
+use simplex::{TestContext, UnitMode};
+
 use lending_contracts_v2::utils::rate::RATE_SCALE;
 
 use crate::support::case::DispatchCase;
-use crate::support::expect::Rejection::{Assertion, PrunedBranch};
 use crate::vault::samples::fresh;
 
 use super::case::{self, vault};
 
 const TEN_PERCENT: u64 = RATE_SCALE / 10;
 
-#[test]
-fn rejects_unknown_function() {
+#[simplex::unit]
+fn rejects_unknown_function(context: TestContext<UnitMode>) {
     case::available_lender_shares_reference(&fresh(), TEN_PERCENT)
         .unknown_function()
-        .rejects(Assertion);
+        .rejects(&context, Assertion);
 }
 
 // 0. available_lender_shares
-#[test]
-fn available_lender_shares_matches_sdk() {
+#[simplex::unit]
+fn available_lender_shares_matches_sdk(context: TestContext<UnitMode>) {
     for (storage, protocol_fee_rate) in [
         // Nothing supplied
         (vault(0, 0, 0, 0), TEN_PERCENT),
@@ -36,18 +38,18 @@ fn available_lender_shares_matches_sdk() {
 
         assert!(case.sdk_accepts());
 
-        case.accepts();
-        case.off_by_one().rejects(Assertion);
+        case.accepts(&context);
+        case.off_by_one().rejects(&context, Assertion);
     }
 }
 
-#[test]
-fn available_lender_shares_rejects_inconsistent_state() {
+#[simplex::unit]
+fn available_lender_shares_rejects_inconsistent_state(context: TestContext<UnitMode>) {
     for (storage, protocol_fee_rate, reason) in [
         // The lender withdrew more than the share
-        (vault(1_000, 100, 991, 0), TEN_PERCENT, PrunedBranch),
+        (vault(1_000, 100, 991, 0), TEN_PERCENT, Unwrap),
         // The protocol's part is more than the supplied amount
-        (vault(500, 1_000, 0, 0), RATE_SCALE, PrunedBranch),
+        (vault(500, 1_000, 0, 0), RATE_SCALE, Unwrap),
         // The protocol's part overflows u64 at a rate above 100%
         (vault(u64::MAX, u64::MAX, 0, 0), RATE_SCALE + 1, Assertion),
     ] {
@@ -55,13 +57,13 @@ fn available_lender_shares_rejects_inconsistent_state() {
 
         assert!(!case.sdk_accepts());
 
-        case.rejects(reason);
+        case.rejects(&context, reason);
     }
 }
 
 // 1. available_protocol_fee
-#[test]
-fn available_protocol_fee_matches_sdk() {
+#[simplex::unit]
+fn available_protocol_fee_matches_sdk(context: TestContext<UnitMode>) {
     for (storage, protocol_fee_rate) in [
         (vault(0, 0, 0, 0), TEN_PERCENT),
         (vault(1_000, 100, 0, 0), TEN_PERCENT),
@@ -77,16 +79,16 @@ fn available_protocol_fee_matches_sdk() {
 
         assert!(case.sdk_accepts());
 
-        case.accepts();
-        case.off_by_one().rejects(Assertion);
+        case.accepts(&context);
+        case.off_by_one().rejects(&context, Assertion);
     }
 }
 
-#[test]
-fn available_protocol_fee_rejects_inconsistent_state() {
+#[simplex::unit]
+fn available_protocol_fee_rejects_inconsistent_state(context: TestContext<UnitMode>) {
     for (storage, protocol_fee_rate, reason) in [
         // The harvester withdrew more than the protocol's part
-        (vault(1_000, 100, 0, 11), TEN_PERCENT, PrunedBranch),
+        (vault(1_000, 100, 0, 11), TEN_PERCENT, Unwrap),
         // The protocol's part overflows u64 at a rate above 100%
         (vault(u64::MAX, u64::MAX, 0, 0), RATE_SCALE + 1, Assertion),
     ] {
@@ -94,6 +96,6 @@ fn available_protocol_fee_rejects_inconsistent_state() {
 
         assert!(!case.sdk_accepts());
 
-        case.rejects(reason);
+        case.rejects(&context, reason);
     }
 }

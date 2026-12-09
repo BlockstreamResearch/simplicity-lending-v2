@@ -1,3 +1,6 @@
+use simplex::Rejection::Assertion;
+use simplex::{TestContext, UnitMode};
+
 use lending_contracts_v2::artifacts::tests::offer::layout::LayoutProgram;
 use lending_contracts_v2::artifacts::tests::offer::layout::derived_layout::{
     LayoutArguments, LayoutWitness,
@@ -10,7 +13,6 @@ use lending_contracts_v2::lending_offer::layout::{
 };
 
 use crate::support::case::DispatchCase;
-use crate::support::expect::Rejection::Assertion;
 
 /// The functions of the test program, the layout functions of the offer spending paths.
 #[derive(Clone, Copy, Debug)]
@@ -234,42 +236,42 @@ impl DispatchCase for Case {
     }
 }
 
-#[test]
-fn rejects_unknown_function() {
+#[simplex::unit]
+fn rejects_unknown_function(context: TestContext<UnitMode>) {
     let (function, positions) = &sdk_layouts()[0];
 
     Case::new(*function, positions)
         .unknown_function()
-        .rejects(Assertion);
+        .rejects(&context, Assertion);
 }
 
-#[test]
-fn layouts_match_sdk() {
+#[simplex::unit]
+fn layouts_match_sdk(context: TestContext<UnitMode>) {
     for (function, positions) in sdk_layouts() {
-        Case::new(function, &positions).accepts();
+        Case::new(function, &positions).accepts(&context);
     }
 }
 
-#[test]
-fn rejects_shifted_position() {
+#[simplex::unit]
+fn rejects_shifted_position(context: TestContext<UnitMode>) {
     for (function, positions) in sdk_layouts() {
         for element in 0..positions.len() {
             let mut claimed = positions.clone();
             claimed[element] += 1;
 
-            Case::new(function, &claimed).rejects(Assertion);
+            Case::new(function, &claimed).rejects(&context, Assertion);
         }
     }
 }
 
-#[test]
-fn rejects_swapped_positions() {
+#[simplex::unit]
+fn rejects_swapped_positions(context: TestContext<UnitMode>) {
     for (function, positions) in sdk_layouts() {
         for element in 1..positions.len() {
             let mut claimed = positions.clone();
             claimed.swap(element - 1, element);
 
-            Case::new(function, &claimed).rejects(Assertion);
+            Case::new(function, &claimed).rejects(&context, Assertion);
         }
     }
 }
