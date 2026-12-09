@@ -1,0 +1,27 @@
+use std::lib::utxo::getters::asset_id::get_explicit_input_asset_id;
+use std::lib::asserts::assert_eq_256;
+
+use crate::contracts::utils::auth::asset_auth_script_hash;
+
+fn assert_storage_with_current(auth_asset_id: u256) {
+    assert_eq_256(
+        jet::current_script_hash(),
+        asset_auth_script_hash(jet::tapleaf_hash(), auth_asset_id)
+    );
+}
+
+fn assert_input_explicit_asset_id(input_index: u32, expected_asset_id: u256) {
+    let input_asset_id: u256 = get_explicit_input_asset_id(input_index);
+
+    assert_eq_256(input_asset_id, expected_asset_id);
+}
+
+fn asset_auth_check(auth_input_index: u32, auth_asset_id: u256) {
+    assert_storage_with_current(auth_asset_id);
+
+    assert_input_explicit_asset_id(auth_input_index, auth_asset_id);
+}
+
+fn main() {
+    asset_auth_check(witness::AUTH_INPUT_INDEX, witness::AUTH_ASSET_ID);
+}

@@ -1,0 +1,25 @@
+use std::lib::utxo::getters::script_hash::get_input_script_hash;
+use std::lib::asserts::assert_eq_256;
+
+use crate::contracts::utils::auth::script_auth_script_hash;
+
+fn assert_storage_with_current(auth_script_hash: u256) {
+    assert_eq_256(
+        jet::current_script_hash(),
+        script_auth_script_hash(jet::tapleaf_hash(), auth_script_hash)
+    );
+}
+
+fn assert_input_script_hash(input_index: u32, expected_script_hash: u256) {
+    assert_eq_256(get_input_script_hash(input_index), expected_script_hash);
+}
+
+fn script_auth_check(auth_input_index: u32, auth_script_hash: u256) {
+    assert_storage_with_current(auth_script_hash);
+
+    assert_input_script_hash(auth_input_index, auth_script_hash);
+}
+
+fn main() {
+    script_auth_check(witness::AUTH_INPUT_INDEX, witness::AUTH_SCRIPT_HASH);
+}
