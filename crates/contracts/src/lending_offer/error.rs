@@ -20,4 +20,14 @@ pub enum LendingOfferError {
 
     #[error("A partial repayment of {amount} must be above 0 and below the debt of {current_debt}")]
     RepaymentOutOfRange { amount: u64, current_debt: u64 },
+
+    #[error("Unlocking {amount} of the collateral must leave some of the {locked} locked")]
+    UnlockOutOfRange { amount: u64, locked: u64 },
+
+    #[error("The {rate} {value} is above 100% ({max})")]
+    RateAboveScale {
+        rate: &'static str,
+        value: u64,
+        max: u64,
+    },
 }
