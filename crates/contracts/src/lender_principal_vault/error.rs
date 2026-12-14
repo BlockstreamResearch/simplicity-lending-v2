@@ -8,4 +8,7 @@ pub enum LenderPrincipalVaultError {
 
     #[error("Withdrawing {amount} exceeds the vault balance of {balance}")]
     InsufficientBalance { amount: u64, balance: u64 },
+
+    #[error("The protocol fee rate {value} is above 100% ({max})")]
+    ProtocolFeeRateAboveScale { value: u64, max: u64 },
 }

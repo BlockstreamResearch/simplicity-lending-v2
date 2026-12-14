@@ -260,8 +260,9 @@ impl LendingOffer {
     /// the payment into the vault, which `current_vault` holds when the offer has one.
     ///
     /// # Errors
-    /// Returns an error if the payment is not above 0 and below the debt, `now` is before the
-    /// interest start time or the accounting overflows.
+    /// Returns an error if the payment is not above 0 and below the debt, the collateral to unlock
+    /// is not below the locked collateral, `now` is before the interest start time or the
+    /// accounting overflows.
     pub fn attach_partial_repayment(
         &self,
         ft: &mut FinalTransaction,
@@ -275,6 +276,14 @@ impl LendingOffer {
             principal_to_repay,
             collateral_to_unlock,
         } = amounts;
+
+        let locked = self.storage.locked_collateral()?;
+        if collateral_to_unlock >= locked {
+            return Err(LendingOfferError::UnlockOutOfRange {
+                amount: collateral_to_unlock,
+                locked,
+            });
+        }
 
         let repayment = self.debt_at(now)?.partial_repayment(principal_to_repay)?;
         let new_storage = self.storage.with_repayment(

@@ -166,8 +166,9 @@ impl LendingAccount {
     /// [`CreatedOffer::transaction`].
     ///
     /// # Errors
-    /// Returns an error if the account has the same collateral and principal asset or
-    /// [`OfferTerms::check_creation`] rejects `terms`.
+    /// Returns an error if the account has the same collateral and principal asset,
+    /// [`LendingOfferParameters::check`](crate::lending_offer::LendingOfferParameters::check)
+    /// rejects its rates or [`OfferTerms::check_creation`] rejects `terms`.
     pub fn create_offer(
         &self,
         utxos: OfferCreationUtxos,
@@ -178,14 +179,14 @@ impl LendingAccount {
             return Err(LendingAccountError::SameCollateralAndPrincipal);
         }
 
+        self.parameters.offer_parameters.check()?;
         terms.check_creation()?;
 
         Ok(self.create_offer_unchecked(utxos, terms, owner_script)?)
     }
 
-    /// As [`Self::create_offer`], without checking the assets of the account and `terms`. The
-    /// contract rejects the transaction where those checks fail, which is what this builds it
-    /// for.
+    /// As [`Self::create_offer`], without its checks. The contract rejects the transaction where
+    /// the checks of the assets and `terms` fail, which is what this builds it for.
     ///
     /// # Errors
     /// Returns [`LendingOfferError::AccountingOverflow`] if the offer state is inconsistent.

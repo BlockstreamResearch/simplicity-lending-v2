@@ -28,10 +28,27 @@ impl LenderPrincipalVault {
         storage: LenderPrincipalVaultStorage,
         network: SimplicityNetwork,
     ) -> Self {
-        let program = LenderPrincipalVaultProgram::new(parameters.build_arguments())
-            .as_ref()
-            .clone();
+        Self::with_program(Self::program(&parameters), parameters, storage, network)
+    }
 
+    /// The LenderPrincipalVault program with `parameters`, without storage. It compiles on first
+    /// use, and its clones share the compilation.
+    #[must_use]
+    pub fn program(parameters: &LenderPrincipalVaultParameters) -> Program {
+        LenderPrincipalVaultProgram::new(parameters.build_arguments())
+            .as_ref()
+            .clone()
+    }
+
+    /// As [`Self::new`], with `program`, the [`Self::program`] of `parameters`, so the vault does
+    /// not compile it again.
+    #[must_use]
+    pub fn with_program(
+        program: Program,
+        parameters: LenderPrincipalVaultParameters,
+        storage: LenderPrincipalVaultStorage,
+        network: SimplicityNetwork,
+    ) -> Self {
         Self {
             program: with_storage(program, &storage),
             parameters,

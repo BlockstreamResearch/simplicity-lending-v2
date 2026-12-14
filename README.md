@@ -9,7 +9,7 @@ Users create borrower and lender offers with the parameters they consider fair f
 - **Borrower** repays the debt by paying the principal plus the interest accrued over time. Repayments can be partial.
 - **Lender** can liquidate the borrower if the debt is not repaid before the offer term expires, and can withdraw repaid principal from the vault at any time.
 - **Third-party liquidation**: if the collateral price falls so that the offer becomes undercollateralized (checked against price-oracle UTXOs), anyone can repay the full debt in exchange for all of the borrower's collateral.
-- **Protocol fee**: a fixed fee is charged on payments to lenders and on third-party liquidations; the protocol harvester withdraws it from the vaults.
+- **Protocol fee**: a fixed share of the interest paid to lenders, on repayments and third-party liquidations alike; the protocol harvester withdraws it from the vaults.
 
 ## Repository structure
 

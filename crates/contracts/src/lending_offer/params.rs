@@ -4,7 +4,9 @@ use crate::artifacts::contracts::offer::lending_offer::derived_lending_offer::Le
 use crate::artifacts::contracts::vault::lender_principal_vault::LenderPrincipalVaultProgram;
 use crate::asset_auth::AssetAuth;
 use crate::lender_principal_vault::LenderPrincipalVaultParameters;
+use crate::lending_offer::LendingOfferError;
 use crate::script_auth::ScriptAuth;
+use crate::utils::rate::RATE_SCALE;
 
 /// The parameters every offer of a protocol deployment shares.
 ///
@@ -21,6 +23,35 @@ pub struct LendingOfferParameters {
 }
 
 impl LendingOfferParameters {
+    /// Checks the rates the contracts leave to the deployment. A protocol fee rate above 100%
+    /// takes more than the interest, eating into the lender's principal, and a liquidation
+    /// collateral fee rate above 100% takes more than the collateral, so every third-party
+    /// liquidation fails.
+    ///
+    /// # Errors
+    /// Returns [`LendingOfferError::RateAboveScale`] if a rate is above [`RATE_SCALE`].
+    pub fn check(&self) -> Result<(), LendingOfferError> {
+        let rates = [
+            ("protocol fee rate", self.vault_parameters.protocol_fee_rate),
+            (
+                "liquidation collateral fee rate",
+                self.liquidation_collateral_fee_rate,
+            ),
+        ];
+
+        for (rate, value) in rates {
+            if value > RATE_SCALE {
+                return Err(LendingOfferError::RateAboveScale {
+                    rate,
+                    value,
+                    max: RATE_SCALE,
+                });
+            }
+        }
+
+        Ok(())
+    }
+
     #[must_use]
     pub fn principal_asset_id(&self) -> AssetId {
         self.vault_parameters.principal_asset_id
