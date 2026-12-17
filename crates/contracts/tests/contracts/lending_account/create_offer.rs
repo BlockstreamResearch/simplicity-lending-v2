@@ -1,10 +1,11 @@
 use simplex::either::Either::{Left, Right};
+use simplex::elements::{
+    FinalTransaction, FuzzMode, IssuanceInput, PartialInput, PartialOutput, Scenario, TestContext,
+};
+use simplex::fuzz::FuzzProgramValues;
 use simplex::fuzz::proptest::prelude::{Just, Strategy, any, prop_oneof};
-use simplex::fuzz::{FuzzProgramValues, Scenario};
 use simplex::simplicityhl::elements::AssetId;
-use simplex::transaction::partial_input::IssuanceInput;
-use simplex::transaction::{FinalTransaction, NativeSignature, PartialInput, PartialOutput};
-use simplex::{FuzzMode, TestContext};
+use simplex::transaction::NativeSignature;
 
 use lending_contracts_v2::artifacts::contracts::account::lending_account::LendingAccountProgram;
 use lending_contracts_v2::artifacts::contracts::account::lending_account::derived_lending_account::{

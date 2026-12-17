@@ -1,5 +1,4 @@
-use simplex::TestContext;
-use simplex::transaction::{PartialInput, PartialOutput};
+use simplex::elements::{PartialInput, PartialOutput, TestContext};
 
 use crate::lender_principal_vault::fixture::{Fixture, Spend, State};
 use crate::support::{chain, expect};

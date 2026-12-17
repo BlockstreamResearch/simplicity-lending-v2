@@ -1,8 +1,7 @@
 use simplex::Rejection::Assertion;
-use simplex::provider::SimplicityNetwork;
+use simplex::elements::{ElementsNetwork, TestContext, UnitMode};
 use simplex::simplicityhl::elements::AssetId;
 use simplex::utils::hash_script;
-use simplex::{TestContext, UnitMode};
 
 use lending_contracts_v2::artifacts::tests::utils::storage::StorageProgram;
 use lending_contracts_v2::artifacts::tests::utils::storage::derived_storage::{
@@ -131,13 +130,13 @@ fn vault_script_hash_reference(storage: &LenderPrincipalVaultStorage) -> Case {
     let vault = LenderPrincipalVault::new(
         parameters.vault_parameters,
         *storage,
-        SimplicityNetwork::default_regtest(),
+        ElementsNetwork::default_regtest(),
     );
 
     script_hash_with_single_slot(
         parameters.vault_tapleaf_hash(),
         storage.storage_hash(),
-        hash_script(&vault.get_script_pubkey()),
+        hash_script(vault.get_script_pubkey().as_bytes()),
     )
 }
 
@@ -215,7 +214,7 @@ fn u64_slot_leaf_takes_only_low_bytes_as_value(context: TestContext<UnitMode>) {
 /// The script hash the test program has when it holds the slot.
 #[simplex::unit]
 fn script_hash_with_single_slot_matches_holding_program(context: TestContext<UnitMode>) {
-    let network = SimplicityNetwork::default_regtest();
+    let network = ElementsNetwork::default_regtest();
     let program = StorageProgram::new(StorageArguments::default());
     let tapleaf_hash = program.get_tapleaf_hash();
 

@@ -1,10 +1,9 @@
-use simplex::TestContext;
-use simplex::provider::SimplicityNetwork;
-use simplex::simplicityhl::elements::{AssetId, Txid};
-use simplex::transaction::partial_input::IssuanceInput;
-use simplex::transaction::{
-    FinalTransaction, NativeSignature, PartialInput, PartialOutput, RequiredSignature, UTXO,
+use simplex::elements::{
+    ElementsNetwork, FinalTransaction, IssuanceInput, PartialInput, PartialOutput, TestContext,
+    Utxo,
 };
+use simplex::simplicityhl::elements::{AssetId, Txid};
+use simplex::transaction::{NativeSignature, RequiredSignature};
 
 use lending_contracts_v2::artifacts::contracts::account::lending_account::derived_lending_account::LendingAccountArguments;
 use lending_contracts_v2::lender_principal_vault::LenderPrincipalVaultParameters;
@@ -115,8 +114,8 @@ pub struct Fixture {
     pub principal: AssetId,
     pub harvester: AssetId,
     pub account: LendingAccount,
-    pub account_auth_utxo: UTXO,
-    pub account_utxo: UTXO,
+    pub account_auth_utxo: Utxo,
+    pub account_utxo: Utxo,
 }
 
 impl Fixture {
@@ -352,7 +351,7 @@ impl Fixture {
         }
     }
 
-    fn utxos(&self, funding: UTXO) -> OfferCreationUtxos {
+    fn utxos(&self, funding: Utxo) -> OfferCreationUtxos {
         OfferCreationUtxos {
             account_auth: self.account_auth_utxo.clone(),
             account: self.account_utxo.clone(),
@@ -361,7 +360,7 @@ impl Fixture {
     }
 
     /// The largest UTXO of the asset an offer with `terms` locks.
-    fn locked_funding(&self, context: &TestContext, terms: OfferTerms) -> anyhow::Result<UTXO> {
+    fn locked_funding(&self, context: &TestContext, terms: OfferTerms) -> anyhow::Result<Utxo> {
         chain::largest_signer_utxo(context, self.locked_asset(terms.offer_type))
     }
 
@@ -371,7 +370,7 @@ impl Fixture {
         &self,
         context: &TestContext,
         mut creation: Creation,
-        funding: &UTXO,
+        funding: &Utxo,
     ) -> Creation {
         let spent = creation
             .tx
@@ -405,9 +404,9 @@ fn account_utxos(
     context: &TestContext,
     account: &LendingAccount,
     txid: Txid,
-) -> anyhow::Result<(UTXO, UTXO)> {
+) -> anyhow::Result<(Utxo, Utxo)> {
     let asset = account.get_account_asset_id();
-    let is_account_asset = |utxo: &UTXO| utxo.explicit_asset() == asset;
+    let is_account_asset = |utxo: &Utxo| utxo.explicit_asset() == asset;
 
     Ok((
         chain::output_of(
@@ -427,7 +426,7 @@ fn account_utxos(
 
 /// Off the chain, for fuzz templates: an account over UTXOs that do not exist and the offer of
 /// `offer_type` it creates. Nobody signs the inputs of the owner.
-pub fn fake_creation(network: SimplicityNetwork, offer_type: OfferType) -> Creation {
+pub fn fake_creation(network: ElementsNetwork, offer_type: OfferType) -> Creation {
     let owner_script = fuzz::fake_script(1);
     let parameters = fake_parameters();
     let account_asset = fuzz::fake_asset(6);

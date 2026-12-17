@@ -1,5 +1,5 @@
+use simplex::elements::{FuzzMode, TestContext};
 use simplex::fuzz::proptest::prelude::any;
-use simplex::{FuzzMode, TestContext};
 
 use crate::offer::samples::storages;
 use crate::support::fuzz;

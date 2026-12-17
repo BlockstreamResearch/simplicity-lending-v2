@@ -1,5 +1,5 @@
-use simplex::TestContext;
-use simplex::transaction::{FinalTransaction, NativeSignature, PartialInput, PartialOutput, UTXO};
+use simplex::elements::{FinalTransaction, PartialInput, PartialOutput, TestContext, Utxo};
+use simplex::transaction::NativeSignature;
 
 use lending_contracts_v2::lender_principal_vault::LenderPrincipalVault;
 use lending_contracts_v2::lending_offer::OfferType;
@@ -92,7 +92,7 @@ fn repay_part(
 /// The finalized vault an offer leaves, as the chain holds it.
 struct Vault {
     vault: LenderPrincipalVault,
-    utxo: UTXO,
+    utxo: Utxo,
 }
 
 impl Vault {
@@ -185,7 +185,7 @@ impl Vault {
     }
 }
 
-fn spend_signer_utxo(tx: &mut FinalTransaction, utxo: &UTXO) {
+fn spend_signer_utxo(tx: &mut FinalTransaction, utxo: &Utxo) {
     tx.add_input(
         PartialInput::new(utxo.clone()),
         Some(NativeSignature::Ecdsa),

@@ -1,6 +1,5 @@
-use simplex::TestContext;
+use simplex::elements::{TestContext, Utxo};
 use simplex::simplicityhl::elements::Txid;
-use simplex::transaction::UTXO;
 
 use lending_contracts_v2::lender_principal_vault::{
     LenderPrincipalVault, LenderPrincipalVaultStorage,
@@ -78,7 +77,7 @@ fn vault_utxo(
     context: &TestContext,
     txid: Txid,
     vault: &LenderPrincipalVault,
-) -> anyhow::Result<UTXO> {
+) -> anyhow::Result<Utxo> {
     chain::output_of(context, txid, &vault.get_script_pubkey(), |_| true)
 }
 

@@ -1,4 +1,5 @@
 {
+  "target": "elements",
   "sources": {
     "contracts/account/lending_account.simf": {
       "cmr": "65a758e7a35ae43764fd23c2cf8182bfb98502012491e56165519845403ad89f",

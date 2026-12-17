@@ -1,8 +1,7 @@
 use simplex::Rejection::Assertion;
-use simplex::provider::SimplicityNetwork;
+use simplex::elements::{ElementsNetwork, TestContext, UnitMode};
 use simplex::simplicityhl::elements::AssetId;
 use simplex::utils::hash_script;
-use simplex::{TestContext, UnitMode};
 
 use lending_contracts_v2::artifacts::tests::utils::auth::AuthProgram;
 use lending_contracts_v2::artifacts::tests::utils::auth::derived_auth::{
@@ -70,8 +69,8 @@ impl DispatchCase for Case {
     }
 }
 
-fn network() -> SimplicityNetwork {
-    SimplicityNetwork::default_regtest()
+fn network() -> ElementsNetwork {
+    ElementsNetwork::default_regtest()
 }
 
 fn flipped(mut hash: [u8; 32]) -> [u8; 32] {
@@ -97,7 +96,7 @@ fn script_auth_reference(auth_script_hash: [u8; 32]) -> Case {
     let mut case = Case::new(
         Function::ScriptAuth,
         ScriptAuth::tapleaf_hash(),
-        hash_script(&script_auth.get_script_pubkey()),
+        hash_script(script_auth.get_script_pubkey().as_bytes()),
     );
     case.witness.auth_script_hash = auth_script_hash;
 
@@ -118,7 +117,7 @@ fn asset_auth_reference(auth_asset_id: [u8; 32]) -> Case {
     let mut case = Case::new(
         Function::AssetAuth,
         AssetAuth::tapleaf_hash(),
-        hash_script(&asset_auth.get_script_pubkey()),
+        hash_script(asset_auth.get_script_pubkey().as_bytes()),
     );
     case.witness.auth_asset_id = auth_asset_id;
 

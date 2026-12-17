@@ -1,9 +1,11 @@
+use simplex::elements::{
+    ElementsNetwork, FinalTransaction, FuzzMode, PartialInput, PartialOutput, Scenario,
+    TestContext, Utxo,
+};
 use simplex::fuzz::proptest::prelude::{Strategy, any};
-use simplex::fuzz::{FuzzProgramValues, Mutations, Scenario};
-use simplex::provider::SimplicityNetwork;
+use simplex::fuzz::{FuzzProgramValues, Mutations};
 use simplex::simplicityhl::elements::AssetId;
-use simplex::transaction::{FinalTransaction, NativeSignature, PartialInput, PartialOutput, UTXO};
-use simplex::{FuzzMode, TestContext};
+use simplex::transaction::NativeSignature;
 
 use lending_contracts_v2::artifacts::contracts::asset_auth::AssetAuthProgram;
 use lending_contracts_v2::artifacts::contracts::asset_auth::derived_asset_auth::{
@@ -21,15 +23,15 @@ const AUTH_AMOUNT: u64 = 1;
 const LOCKED: usize = 0;
 const AUTH: usize = 1;
 
-fn asset_auth_for(auth_asset_id: AssetId, network: SimplicityNetwork) -> AssetAuth {
+fn asset_auth_for(auth_asset_id: AssetId, network: ElementsNetwork) -> AssetAuth {
     AssetAuth::new(AssetAuthStorage { auth_asset_id }, network)
 }
 
 /// AssetAuth holding [`LOCKED_AMOUNT`] of the policy asset, and a UTXO to unlock it with.
 struct Fixture {
     asset_auth: AssetAuth,
-    locked: UTXO,
-    auth: UTXO,
+    locked: Utxo,
+    auth: Utxo,
     /// How the auth input is signed, `None` when nobody holds its key.
     auth_signature: Option<NativeSignature>,
 }
@@ -57,7 +59,7 @@ impl Fixture {
     }
 
     /// Off the chain, for fuzz templates: the same layout over UTXOs that do not exist.
-    fn fake(network: SimplicityNetwork) -> Self {
+    fn fake(network: ElementsNetwork) -> Self {
         let auth_asset = fuzz::fake_asset(1);
         let asset_auth = asset_auth_for(auth_asset, network);
 

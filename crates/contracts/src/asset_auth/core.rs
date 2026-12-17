@@ -1,7 +1,5 @@
-use simplex::program::Program;
-use simplex::provider::SimplicityNetwork;
+use simplex::elements::{ElementsNetwork, FinalTransaction, PartialOutput, Program, Utxo};
 use simplex::simplicityhl::elements::{AssetId, Script};
-use simplex::transaction::{FinalTransaction, PartialOutput, UTXO};
 
 use crate::artifacts::contracts::asset_auth::AssetAuthProgram;
 use crate::artifacts::contracts::asset_auth::derived_asset_auth::{
@@ -15,12 +13,12 @@ use crate::utils::program::{attach_program_input, with_storage};
 pub struct AssetAuth {
     program: Program,
     storage: AssetAuthStorage,
-    network: SimplicityNetwork,
+    network: ElementsNetwork,
 }
 
 impl AssetAuth {
     #[must_use]
-    pub fn new(storage: AssetAuthStorage, network: SimplicityNetwork) -> Self {
+    pub fn new(storage: AssetAuthStorage, network: ElementsNetwork) -> Self {
         Self {
             program: with_storage(Self::template(), &storage),
             storage,
@@ -45,7 +43,7 @@ impl AssetAuth {
     }
 
     #[must_use]
-    pub fn get_network(&self) -> &SimplicityNetwork {
+    pub fn get_network(&self) -> &ElementsNetwork {
         &self.network
     }
 
@@ -65,7 +63,7 @@ impl AssetAuth {
     pub fn attach_unlocking(
         &self,
         ft: &mut FinalTransaction,
-        program_utxo: UTXO,
+        program_utxo: Utxo,
         auth_input_index: u32,
     ) {
         let witness = AssetAuthWitness {

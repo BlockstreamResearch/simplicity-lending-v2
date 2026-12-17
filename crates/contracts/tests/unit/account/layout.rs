@@ -1,5 +1,5 @@
 use simplex::Rejection::Assertion;
-use simplex::{TestContext, UnitMode};
+use simplex::elements::{TestContext, UnitMode};
 
 use lending_contracts_v2::artifacts::tests::account::layout::LayoutProgram;
 use lending_contracts_v2::artifacts::tests::account::layout::derived_layout::{

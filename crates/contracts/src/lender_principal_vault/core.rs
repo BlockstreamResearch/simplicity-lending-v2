@@ -1,7 +1,5 @@
-use simplex::program::Program;
-use simplex::provider::SimplicityNetwork;
+use simplex::elements::{ElementsNetwork, FinalTransaction, PartialOutput, Program, Utxo};
 use simplex::simplicityhl::elements::Script;
-use simplex::transaction::{FinalTransaction, PartialOutput, UTXO};
 
 use crate::artifacts::contracts::vault::lender_principal_vault::LenderPrincipalVaultProgram;
 use crate::lender_principal_vault::{
@@ -18,7 +16,7 @@ pub struct LenderPrincipalVault {
     program: Program,
     parameters: LenderPrincipalVaultParameters,
     storage: LenderPrincipalVaultStorage,
-    network: SimplicityNetwork,
+    network: ElementsNetwork,
 }
 
 impl LenderPrincipalVault {
@@ -26,7 +24,7 @@ impl LenderPrincipalVault {
     pub fn new(
         parameters: LenderPrincipalVaultParameters,
         storage: LenderPrincipalVaultStorage,
-        network: SimplicityNetwork,
+        network: ElementsNetwork,
     ) -> Self {
         Self::with_program(Self::program(&parameters), parameters, storage, network)
     }
@@ -47,7 +45,7 @@ impl LenderPrincipalVault {
         program: Program,
         parameters: LenderPrincipalVaultParameters,
         storage: LenderPrincipalVaultStorage,
-        network: SimplicityNetwork,
+        network: ElementsNetwork,
     ) -> Self {
         Self {
             program: with_storage(program, &storage),
@@ -68,7 +66,7 @@ impl LenderPrincipalVault {
     }
 
     #[must_use]
-    pub fn get_network(&self) -> &SimplicityNetwork {
+    pub fn get_network(&self) -> &ElementsNetwork {
         &self.network
     }
 
@@ -136,7 +134,7 @@ impl LenderPrincipalVault {
     pub fn attach_supply(
         &self,
         ft: &mut FinalTransaction,
-        vault_utxo: UTXO,
+        vault_utxo: Utxo,
         lending_offer: AuthTransfer,
         amount_to_supply: u64,
         fee_to_supply: u64,
@@ -171,7 +169,7 @@ impl LenderPrincipalVault {
     pub fn attach_partial_withdrawal(
         &self,
         ft: &mut FinalTransaction,
-        vault_utxo: UTXO,
+        vault_utxo: Utxo,
         lender_nft: AuthTransfer,
         amount_to_withdraw: u64,
     ) -> Result<Self, LenderPrincipalVaultError> {
@@ -200,7 +198,7 @@ impl LenderPrincipalVault {
     pub fn attach_full_withdrawal(
         &self,
         ft: &mut FinalTransaction,
-        vault_utxo: UTXO,
+        vault_utxo: Utxo,
         lender_nft: AuthTransfer,
     ) -> Result<Option<Self>, LenderPrincipalVaultError> {
         let amount_to_withdraw = self.available_lender_shares()?;
@@ -225,7 +223,7 @@ impl LenderPrincipalVault {
     pub fn attach_liquidation_withdrawal(
         &self,
         ft: &mut FinalTransaction,
-        vault_utxo: UTXO,
+        vault_utxo: Utxo,
         lending_offer: AuthTransfer,
         lender_nft: AuthTransfer,
     ) -> Result<Option<Self>, LenderPrincipalVaultError> {
@@ -252,7 +250,7 @@ impl LenderPrincipalVault {
     pub fn attach_harvester_withdrawal(
         &self,
         ft: &mut FinalTransaction,
-        vault_utxo: UTXO,
+        vault_utxo: Utxo,
         harvester_auth: AuthTransfer,
     ) -> Result<Option<Self>, LenderPrincipalVaultError> {
         let protocol_fee_to_withdraw = self.available_protocol_fee()?;
@@ -277,7 +275,7 @@ impl LenderPrincipalVault {
     fn attach_input(
         &self,
         ft: &mut FinalTransaction,
-        vault_utxo: UTXO,
+        vault_utxo: Utxo,
         branch: &LenderPrincipalVaultWitnessBranch,
     ) {
         attach_program_input(
@@ -310,7 +308,7 @@ impl LenderPrincipalVault {
     fn attach_closing(
         &self,
         ft: &mut FinalTransaction,
-        vault_utxo: UTXO,
+        vault_utxo: Utxo,
         branch: &LenderPrincipalVaultWitnessBranch,
         amount_to_withdraw: u64,
         new_storage: LenderPrincipalVaultStorage,
@@ -327,7 +325,7 @@ impl LenderPrincipalVault {
     }
 }
 
-fn vault_balance(vault_utxo: &UTXO) -> Result<u64, LenderPrincipalVaultError> {
+fn vault_balance(vault_utxo: &Utxo) -> Result<u64, LenderPrincipalVaultError> {
     vault_utxo
         .txout
         .value
@@ -336,7 +334,7 @@ fn vault_balance(vault_utxo: &UTXO) -> Result<u64, LenderPrincipalVaultError> {
 }
 
 fn balance_after(
-    vault_utxo: &UTXO,
+    vault_utxo: &Utxo,
     amount_to_withdraw: u64,
 ) -> Result<u64, LenderPrincipalVaultError> {
     let balance = vault_balance(vault_utxo)?;

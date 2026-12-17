@@ -1,6 +1,6 @@
-use simplex::TestContext;
+use simplex::elements::{FinalTransaction, PartialInput, PartialOutput, TestContext, Utxo};
 use simplex::simplicityhl::elements::AssetId;
-use simplex::transaction::{FinalTransaction, NativeSignature, PartialInput, PartialOutput, UTXO};
+use simplex::transaction::NativeSignature;
 
 use simplex::simplicityhl::elements::Txid;
 
@@ -335,7 +335,7 @@ impl PendingFixture {
         context: &TestContext,
         amount: u64,
         asset: AssetId,
-    ) -> anyhow::Result<UTXO> {
+    ) -> anyhow::Result<Utxo> {
         let script = self.offer.script_auth().get_script_pubkey();
 
         let mut ft = FinalTransaction::new();
@@ -542,7 +542,7 @@ pub struct ActiveFixture {
     pub assets: Assets,
     pub offer: LendingOffer,
     pub utxos: ActiveOfferUtxos,
-    pub vault: Option<(LenderPrincipalVault, UTXO)>,
+    pub vault: Option<(LenderPrincipalVault, Utxo)>,
 }
 
 impl ActiveFixture {
@@ -980,7 +980,7 @@ fn active_utxos(
 }
 
 /// Spends a UTXO of the default signer.
-fn spend_signer_utxo(tx: &mut FinalTransaction, utxo: &UTXO) {
+fn spend_signer_utxo(tx: &mut FinalTransaction, utxo: &Utxo) {
     tx.add_input(
         PartialInput::new(utxo.clone()),
         Some(NativeSignature::Ecdsa),
@@ -988,7 +988,7 @@ fn spend_signer_utxo(tx: &mut FinalTransaction, utxo: &UTXO) {
 }
 
 /// Pays `amount` into the transaction from the signer's `utxo`, with the change back to it.
-fn pay_in(tx: &mut FinalTransaction, utxo: &UTXO, amount: u64) {
+fn pay_in(tx: &mut FinalTransaction, utxo: &Utxo, amount: u64) {
     let change = utxo
         .explicit_amount()
         .checked_sub(amount)

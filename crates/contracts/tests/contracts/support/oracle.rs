@@ -1,9 +1,9 @@
-use simplex::TestContext;
+use simplex::elements::{
+    FinalTransaction, PartialInput, PartialOutput, ProgramInput, TestContext, Utxo,
+};
 use simplex::simplicityhl::elements::secp256k1_zkp::{Keypair, Message, Secp256k1, XOnlyPublicKey};
 use simplex::simplicityhl::elements::{AssetId, Script};
-use simplex::transaction::{
-    FinalTransaction, NativeSignature, PartialInput, PartialOutput, ProgramInput, UTXO,
-};
+use simplex::transaction::NativeSignature;
 
 use lending_contracts_v2::artifacts::tests::support::verifier_stub::VerifierStubProgram;
 use lending_contracts_v2::artifacts::tests::support::verifier_stub::derived_verifier_stub::{
@@ -57,7 +57,7 @@ impl Oracle {
     }
 
     /// A Tick of the default signer that tells `time`.
-    pub fn tick(&self, context: &TestContext, time: u64) -> anyhow::Result<UTXO> {
+    pub fn tick(&self, context: &TestContext, time: u64) -> anyhow::Result<Utxo> {
         let supply = chain::largest_signer_utxo(context, self.tick_asset)?;
         let change = supply
             .explicit_amount()
@@ -76,7 +76,7 @@ impl Oracle {
     }
 
     /// A Verifier locked to the oracle key.
-    pub fn verifier(&self, context: &TestContext) -> anyhow::Result<UTXO> {
+    pub fn verifier(&self, context: &TestContext) -> anyhow::Result<Utxo> {
         let supply = chain::largest_signer_utxo(context, self.verifier_asset)?;
         let change = supply.explicit_amount() - 1;
         let script = self.verifier_script(context);
@@ -97,7 +97,7 @@ impl Oracle {
     }
 
     /// Spends `verifier` in `ft`.
-    pub fn attach_verifier(&self, ft: &mut FinalTransaction, verifier: UTXO) {
+    pub fn attach_verifier(&self, ft: &mut FinalTransaction, verifier: Utxo) {
         ft.add_program_input(
             PartialInput::new(verifier),
             ProgramInput::new(

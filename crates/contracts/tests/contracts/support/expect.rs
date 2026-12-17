@@ -1,7 +1,6 @@
-use simplex::TestContext;
+use simplex::elements::{FinalTransaction, TestContext};
 use simplex::program::ProgramError;
-use simplex::signer::SignerError;
-use simplex::transaction::FinalTransaction;
+use simplex::wallet::WalletError;
 
 use crate::support::chain;
 
@@ -21,8 +20,8 @@ pub fn accepts(context: &TestContext, ft: &FinalTransaction) -> anyhow::Result<(
 pub fn rejects(context: &TestContext, ft: &FinalTransaction, covenant_input: usize) {
     let ft = chain::with_explicit_change(context, ft);
 
-    match context.get_default_signer().finalize(&ft) {
-        Err(SignerError::Program(ProgramError::ProgramExecution {
+    match context.get_default_wallet().finalize(&ft) {
+        Err(WalletError::Program(ProgramError::ProgramExecution {
             input_index,
             source,
             ..

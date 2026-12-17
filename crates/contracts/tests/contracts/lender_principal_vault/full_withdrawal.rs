@@ -1,4 +1,4 @@
-use simplex::TestContext;
+use simplex::elements::TestContext;
 
 use crate::lender_principal_vault::fixture::{Fixture, Layout, State};
 use crate::support::{chain, expect, tamper};
