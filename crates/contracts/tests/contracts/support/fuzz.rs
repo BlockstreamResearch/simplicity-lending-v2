@@ -1,7 +1,7 @@
+use simplex::elements::Utxo;
 use simplex::fuzz::Expect;
 use simplex::fuzz::proptest::prelude::{Just, Strategy, any, prop_oneof};
 use simplex::simplicityhl::elements::{AssetId, OutPoint, Script, Txid};
-use simplex::transaction::UTXO;
 
 pub fn accept_if(accepted: bool) -> Expect {
     if accepted {
@@ -25,8 +25,8 @@ pub fn mostly_index(expected: u32, bound: u32) -> impl Strategy<Value = u32> {
 }
 
 /// An explicit UTXO that exists only in a fuzz template. `vout` keeps the outpoints distinct.
-pub fn fake_utxo(vout: u32, script: Script, amount: u64, asset: AssetId) -> UTXO {
-    UTXO::explicit(
+pub fn fake_utxo(vout: u32, script: Script, amount: u64, asset: AssetId) -> Utxo {
+    Utxo::explicit(
         OutPoint::new(Txid::from_byte_array([0xf0; 32]), vout),
         script,
         amount,

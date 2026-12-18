@@ -1,7 +1,7 @@
-use simplex::TestContext;
 use simplex::either::Either::{Left, Right};
+use simplex::elements::{FinalTransaction, PartialInput, PartialOutput, TestContext, Utxo};
 use simplex::simplicityhl::elements::{AssetId, Script};
-use simplex::transaction::{FinalTransaction, NativeSignature, PartialInput, PartialOutput, UTXO};
+use simplex::transaction::NativeSignature;
 
 use lending_contracts_v2::artifacts::contracts::vault::lender_principal_vault::LenderPrincipalVaultProgram;
 use lending_contracts_v2::artifacts::contracts::vault::lender_principal_vault::derived_lender_principal_vault::LenderPrincipalVaultWitness;
@@ -137,7 +137,7 @@ fn assert_rejects_claim(
     fixture: &mut Fixture,
     field: &str,
     claimed: LenderPrincipalVaultStorage,
-    lending_offer: UTXO,
+    lending_offer: Utxo,
 ) {
     println!("field: {field}");
 

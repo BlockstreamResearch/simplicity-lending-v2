@@ -1,8 +1,8 @@
-use simplex::program::Program;
-use simplex::provider::SimplicityNetwork;
+use simplex::elements::{
+    ElementsNetwork, FinalTransaction, PartialInput, PartialOutput, Program, ProgramInput, Utxo,
+};
 use simplex::simplicityhl::WitnessValues;
 use simplex::simplicityhl::elements::{OutPoint, Script, Txid};
-use simplex::transaction::{FinalTransaction, PartialInput, PartialOutput, ProgramInput, UTXO};
 
 const AMOUNT: u64 = 1_000;
 
@@ -13,10 +13,10 @@ const AMOUNT: u64 = 1_000;
 pub fn spend(
     program: &Program,
     witness: impl Into<WitnessValues>,
-    network: SimplicityNetwork,
+    network: ElementsNetwork,
 ) -> FinalTransaction {
     let asset = network.policy_asset();
-    let utxo = UTXO::explicit(
+    let utxo = Utxo::explicit(
         OutPoint::new(Txid::from_byte_array([0xf0; 32]), 0),
         program.get_script_pubkey(&network),
         AMOUNT,

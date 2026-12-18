@@ -1,11 +1,10 @@
 use std::fmt;
 
-use simplex::TestContext;
+use simplex::elements::{FinalTransaction, TestContext};
 use simplex::simplicityhl::elements::encode;
 use simplex::simplicityhl::simplicity::bitcoin::Weight;
 use simplex::simplicityhl::simplicity::jet::Elements;
 use simplex::simplicityhl::simplicity::{BitIter, RedeemNode};
-use simplex::transaction::FinalTransaction;
 
 use crate::support::chain;
 
@@ -42,7 +41,7 @@ pub fn of_input(
     input: usize,
 ) -> anyhow::Result<InputCost> {
     let (tx, _) = context
-        .get_default_signer()
+        .get_default_wallet()
         .finalize(&chain::with_explicit_change(context, ft))?;
 
     // A Simplicity spend carries the witness, the program, the script and the control block

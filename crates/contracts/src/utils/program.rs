@@ -1,6 +1,5 @@
-use simplex::program::Program;
+use simplex::elements::{FinalTransaction, PartialInput, Program, ProgramInput, Utxo};
 use simplex::simplicityhl::WitnessValues;
-use simplex::transaction::{FinalTransaction, PartialInput, ProgramInput, UTXO};
 
 /// The state of a contract that keeps it in a single storage slot: the value itself, or the hash
 /// of the fields the witness reveals.
@@ -28,7 +27,7 @@ pub(crate) fn program_input(program: &Program, witness: impl Into<WitnessValues>
 pub(crate) fn attach_program_input(
     ft: &mut FinalTransaction,
     program: &Program,
-    utxo: UTXO,
+    utxo: Utxo,
     witness: impl Into<WitnessValues>,
 ) {
     ft.add_program_input(

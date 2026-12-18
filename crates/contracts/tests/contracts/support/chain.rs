@@ -1,33 +1,32 @@
-use simplex::TestContext;
-use simplex::simplicityhl::elements::{AssetId, OutPoint, Script, Txid};
-use simplex::transaction::partial_input::IssuanceInput;
-use simplex::transaction::{
-    ChangeOutput, FinalTransaction, NativeSignature, PartialInput, PartialOutput, UTXO,
+use simplex::elements::{
+    ChangeOutput, FinalTransaction, IssuanceInput, PartialInput, PartialOutput, TestContext, Utxo,
 };
+use simplex::simplicityhl::elements::{AssetId, OutPoint, Script, Txid};
+use simplex::transaction::NativeSignature;
 
 /// The default signer's script, the one its UTXOs are locked to.
 pub fn signer_script(context: &TestContext) -> Script {
-    context.get_default_signer().get_address().script_pubkey()
+    context.get_default_wallet().get_address().script_pubkey()
 }
 
 /// Any explicit UTXO of `asset` the default signer holds.
-pub fn signer_utxo(context: &TestContext, asset: AssetId) -> anyhow::Result<UTXO> {
+pub fn signer_utxo(context: &TestContext, asset: AssetId) -> anyhow::Result<Utxo> {
     context
-        .get_default_signer()
+        .get_default_wallet()
         .get_utxos_asset(asset)?
         .into_iter()
-        .find(UTXO::is_explicit)
+        .find(Utxo::is_explicit)
         .ok_or_else(|| anyhow::anyhow!("the signer holds no explicit UTXO of {asset}"))
 }
 
 /// The explicit UTXO of `asset` holding the most among those the default signer holds.
-pub fn largest_signer_utxo(context: &TestContext, asset: AssetId) -> anyhow::Result<UTXO> {
+pub fn largest_signer_utxo(context: &TestContext, asset: AssetId) -> anyhow::Result<Utxo> {
     context
-        .get_default_signer()
+        .get_default_wallet()
         .get_utxos_asset(asset)?
         .into_iter()
-        .filter(UTXO::is_explicit)
-        .max_by_key(UTXO::explicit_amount)
+        .filter(Utxo::is_explicit)
+        .max_by_key(Utxo::explicit_amount)
         .ok_or_else(|| anyhow::anyhow!("the signer holds no explicit UTXO of {asset}"))
 }
 
@@ -45,7 +44,7 @@ pub fn with_explicit_change(context: &TestContext, ft: &FinalTransaction) -> Fin
 /// Broadcasts `ft` and waits for it to be confirmed.
 pub fn broadcast(context: &TestContext, ft: &FinalTransaction) -> anyhow::Result<Txid> {
     let receipt = context
-        .get_default_signer()
+        .get_default_wallet()
         .broadcast(&with_explicit_change(context, ft))?;
     receipt.wait()?;
 
@@ -57,7 +56,7 @@ pub fn create(
     context: &TestContext,
     ft: &FinalTransaction,
     script: &Script,
-) -> anyhow::Result<UTXO> {
+) -> anyhow::Result<Utxo> {
     let txid = broadcast(context, ft)?;
 
     context
@@ -74,8 +73,8 @@ pub fn created(
     context: &TestContext,
     ft: &FinalTransaction,
     script: &Script,
-    is_wanted: impl Fn(&UTXO) -> bool,
-) -> anyhow::Result<UTXO> {
+    is_wanted: impl Fn(&Utxo) -> bool,
+) -> anyhow::Result<Utxo> {
     let txid = broadcast(context, ft)?;
 
     output_of(context, txid, script, is_wanted)
@@ -86,8 +85,8 @@ pub fn output_of(
     context: &TestContext,
     txid: Txid,
     script: &Script,
-    is_wanted: impl Fn(&UTXO) -> bool,
-) -> anyhow::Result<UTXO> {
+    is_wanted: impl Fn(&Utxo) -> bool,
+) -> anyhow::Result<Utxo> {
     context
         .get_default_provider()
         .fetch_scripthash_utxos(script)?
@@ -120,7 +119,7 @@ pub fn issue_asset(context: &TestContext, amount: u64) -> anyhow::Result<AssetId
 }
 
 /// Sends `amount` of the policy asset to the default signer as an explicit UTXO of its own.
-pub fn fund_signer(context: &TestContext, amount: u64) -> anyhow::Result<UTXO> {
+pub fn fund_signer(context: &TestContext, amount: u64) -> anyhow::Result<Utxo> {
     let script = signer_script(context);
 
     let mut ft = FinalTransaction::new();

@@ -1,13 +1,15 @@
+use simplex::elements::{
+    Elements, FinalTransaction, IssuanceInput, PartialInput, PartialOutput, Utxo,
+};
 use simplex::fuzz::FuzzProgramTrait;
 use simplex::simplicityhl::elements::Script;
-use simplex::transaction::partial_input::IssuanceInput;
-use simplex::transaction::{FinalTransaction, NativeSignature, PartialInput, PartialOutput, UTXO};
+use simplex::transaction::NativeSignature;
 
 /// Edits the witness of the `P` spending `input`.
 ///
 /// # Panics
 /// Panics when `input` is not spent by a `P`.
-pub fn witness<P: FuzzProgramTrait>(
+pub fn witness<P: FuzzProgramTrait<Elements>>(
     ft: &mut FinalTransaction,
     input: usize,
     edit: impl FnOnce(&mut P::Witness),
@@ -30,7 +32,7 @@ pub fn swap_inputs(ft: &mut FinalTransaction, a: usize, b: usize) {
 }
 
 /// Spends `utxo` at `input` in place of the UTXO it spent, keeping how the input is signed.
-pub fn input_utxo(ft: &mut FinalTransaction, input: usize, utxo: UTXO) {
+pub fn input_utxo(ft: &mut FinalTransaction, input: usize, utxo: Utxo) {
     ft.inputs_mut()[input].partial_input = PartialInput::new(utxo);
 }
 
@@ -69,7 +71,7 @@ pub fn issuance(
 ///
 /// # Panics
 /// Panics when `other` holds another amount than the output.
-pub fn output_asset(ft: &mut FinalTransaction, output: usize, other: &UTXO, to: Script) {
+pub fn output_asset(ft: &mut FinalTransaction, output: usize, other: &Utxo, to: Script) {
     let edited = &mut ft.outputs_mut()[output];
     assert_eq!(
         edited.amount,

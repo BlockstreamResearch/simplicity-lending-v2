@@ -1,10 +1,12 @@
+use simplex::elements::{
+    ElementsNetwork, FinalTransaction, FuzzMode, PartialInput, PartialOutput, Scenario,
+    TestContext, Utxo,
+};
 use simplex::fuzz::proptest::prelude::{Strategy, any};
-use simplex::fuzz::{FuzzProgramValues, Mutations, Scenario};
-use simplex::provider::SimplicityNetwork;
+use simplex::fuzz::{FuzzProgramValues, Mutations};
 use simplex::simplicityhl::elements::Script;
-use simplex::transaction::{FinalTransaction, NativeSignature, PartialInput, PartialOutput, UTXO};
+use simplex::transaction::NativeSignature;
 use simplex::utils::hash_script;
-use simplex::{FuzzMode, TestContext};
 
 use lending_contracts_v2::artifacts::contracts::script_auth::ScriptAuthProgram;
 use lending_contracts_v2::artifacts::contracts::script_auth::derived_script_auth::{
@@ -22,10 +24,10 @@ const AUTH_AMOUNT: u64 = 1_000;
 const LOCKED: usize = 0;
 const AUTH: usize = 1;
 
-fn script_auth_for(auth_script: &Script, network: SimplicityNetwork) -> ScriptAuth {
+fn script_auth_for(auth_script: &Script, network: ElementsNetwork) -> ScriptAuth {
     ScriptAuth::new(
         ScriptAuthStorage {
-            auth_script_hash: hash_script(auth_script),
+            auth_script_hash: hash_script(auth_script.as_bytes()),
         },
         network,
     )
@@ -34,8 +36,8 @@ fn script_auth_for(auth_script: &Script, network: SimplicityNetwork) -> ScriptAu
 /// ScriptAuth holding [`LOCKED_AMOUNT`] of the policy asset, and a UTXO to unlock it with.
 struct Fixture {
     script_auth: ScriptAuth,
-    locked: UTXO,
-    auth: UTXO,
+    locked: Utxo,
+    auth: Utxo,
     /// How the auth input is signed, `None` when nobody holds its key.
     auth_signature: Option<NativeSignature>,
 }
@@ -59,7 +61,7 @@ impl Fixture {
     }
 
     /// Off the chain, for fuzz templates: the same layout over UTXOs that do not exist.
-    fn fake(network: SimplicityNetwork) -> Self {
+    fn fake(network: ElementsNetwork) -> Self {
         let auth_script = fuzz::fake_script(1);
         let script_auth = script_auth_for(&auth_script, network);
         let policy_asset = network.policy_asset();
@@ -119,7 +121,7 @@ fn unlocks_when_auth_input_precedes(context: TestContext) -> anyhow::Result<()> 
 /// The auth input must carry the script hash kept in storage.
 #[simplex::test]
 fn rejects_auth_input_with_another_script(context: TestContext) -> anyhow::Result<()> {
-    let stranger = context.random_signer().get_address().script_pubkey();
+    let stranger = context.random_wallet().get_address().script_pubkey();
     let fixture = Fixture::deploy(&context, &stranger)?;
 
     expect::rejects(&context, &fixture.unlock(), LOCKED);
@@ -130,9 +132,9 @@ fn rejects_auth_input_with_another_script(context: TestContext) -> anyhow::Resul
 /// The witness cannot replace the stored script hash with the spender's own.
 #[simplex::test]
 fn rejects_witness_claiming_another_script(context: TestContext) -> anyhow::Result<()> {
-    let stranger = context.random_signer().get_address().script_pubkey();
+    let stranger = context.random_wallet().get_address().script_pubkey();
     let fixture = Fixture::deploy(&context, &stranger)?;
-    let own_script_hash = hash_script(&chain::signer_script(&context));
+    let own_script_hash = hash_script(chain::signer_script(&context).as_bytes());
 
     let mut tx = fixture.unlock();
     tamper::witness::<ScriptAuthProgram>(&mut tx, LOCKED, |witness| {
@@ -186,7 +188,7 @@ fn unlock_values(auth_script_hash: [u8; 32]) -> impl Strategy<Value = FuzzProgra
 #[simplex::fuzz]
 fn fuzz_script_auth_unlock(context: TestContext<FuzzMode>) {
     let fixture = Fixture::fake(*context.get_network());
-    let auth_script_hash = hash_script(&fixture.auth.txout.script_pubkey);
+    let auth_script_hash = hash_script(fixture.auth.txout.script_pubkey.as_bytes());
 
     let mut scenario = Scenario::new(fixture.unlock());
 

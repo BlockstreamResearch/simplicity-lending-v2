@@ -1,7 +1,5 @@
-use simplex::program::Program;
-use simplex::provider::SimplicityNetwork;
+use simplex::elements::{ElementsNetwork, FinalTransaction, PartialOutput, Program, Utxo};
 use simplex::simplicityhl::elements::{AssetId, Script};
-use simplex::transaction::{FinalTransaction, PartialOutput, UTXO};
 
 use crate::artifacts::contracts::offer::lending_offer::LendingOfferProgram;
 use crate::asset_auth::{AssetAuth, AssetAuthStorage};
@@ -27,17 +25,17 @@ pub struct PartialRepaymentAmounts {
 /// creator locked, both under the ScriptAuth of the offer.
 #[derive(Debug, Clone)]
 pub struct PendingOfferUtxos {
-    pub offer: UTXO,
-    pub counterparty_nft: UTXO,
-    pub locked_asset: UTXO,
+    pub offer: Utxo,
+    pub counterparty_nft: Utxo,
+    pub locked_asset: Utxo,
 }
 
 /// The UTXOs an active offer spends together: the offer and the collateral locked under its
 /// ScriptAuth.
 #[derive(Debug, Clone)]
 pub struct ActiveOfferUtxos {
-    pub offer: UTXO,
-    pub collateral: UTXO,
+    pub offer: Utxo,
+    pub collateral: Utxo,
 }
 
 /// The offer in one state.
@@ -53,7 +51,7 @@ pub struct LendingOffer {
     parameters: LendingOfferParameters,
     storage: LendingOfferStorage,
     lending_offer_asset_id: AssetId,
-    network: SimplicityNetwork,
+    network: ElementsNetwork,
 }
 
 impl LendingOffer {
@@ -63,7 +61,7 @@ impl LendingOffer {
         parameters: LendingOfferParameters,
         storage: LendingOfferStorage,
         lending_offer_asset_id: AssetId,
-        network: SimplicityNetwork,
+        network: ElementsNetwork,
     ) -> Self {
         Self::with_program(
             Self::program(&parameters),
@@ -91,7 +89,7 @@ impl LendingOffer {
         parameters: LendingOfferParameters,
         storage: LendingOfferStorage,
         lending_offer_asset_id: AssetId,
-        network: SimplicityNetwork,
+        network: ElementsNetwork,
     ) -> Self {
         Self {
             program: with_storage(program, &storage),
@@ -113,7 +111,7 @@ impl LendingOffer {
     }
 
     #[must_use]
-    pub fn get_network(&self) -> &SimplicityNetwork {
+    pub fn get_network(&self) -> &ElementsNetwork {
         &self.network
     }
 
@@ -390,7 +388,7 @@ impl LendingOffer {
     fn attach_input(
         &self,
         ft: &mut FinalTransaction,
-        offer_utxo: UTXO,
+        offer_utxo: Utxo,
         branch: &LendingOfferWitnessBranch,
     ) {
         attach_program_input(

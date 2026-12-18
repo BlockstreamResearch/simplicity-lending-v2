@@ -1,4 +1,4 @@
-use simplex::TestContext;
+use simplex::elements::TestContext;
 
 use lending_contracts_v2::lending_offer::OfferType;
 use lending_contracts_v2::lending_offer::layout::{CancelInput, CancelOutput};

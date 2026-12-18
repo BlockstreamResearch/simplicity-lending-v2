@@ -1,8 +1,9 @@
-use simplex::program::Program;
-use simplex::provider::SimplicityNetwork;
+use simplex::elements::{
+    ElementsNetwork, FinalTransaction, IssuanceDetails, IssuanceInput, PartialInput, PartialOutput,
+    Program, Utxo,
+};
 use simplex::simplicityhl::elements::{AssetId, Script};
-use simplex::transaction::partial_input::{IssuanceDetails, IssuanceInput};
-use simplex::transaction::{FinalTransaction, NativeSignature, PartialInput, PartialOutput, UTXO};
+use simplex::transaction::NativeSignature;
 
 use crate::artifacts::contracts::account::lending_account::LendingAccountProgram;
 use crate::lending_account::{
@@ -18,11 +19,11 @@ use crate::utils::program::program_input;
 #[derive(Debug, Clone)]
 pub struct OfferCreationUtxos {
     /// One unit of the account asset, which proves the owner of the account.
-    pub account_auth: UTXO,
+    pub account_auth: Utxo,
     /// The lending account itself.
-    pub account: UTXO,
+    pub account: Utxo,
     /// Any UTXO of the owner. It issues the offer asset, and it can also fund the locked asset.
-    pub funding: UTXO,
+    pub funding: Utxo,
 }
 
 /// A pending offer the account created.
@@ -52,7 +53,7 @@ pub struct LendingAccount {
     parameters: LendingAccountParameters,
     account_asset_id: AssetId,
     asset_domain: Option<String>,
-    network: SimplicityNetwork,
+    network: ElementsNetwork,
 }
 
 impl LendingAccount {
@@ -69,7 +70,7 @@ impl LendingAccount {
         parameters: LendingAccountParameters,
         account_asset_id: AssetId,
         asset_domain: Option<String>,
-        network: SimplicityNetwork,
+        network: ElementsNetwork,
     ) -> Self {
         let lending_offer_program = LendingOffer::program(&parameters.offer_parameters);
         let arguments = parameters.build_arguments(lending_offer_program.get_tapleaf_hash());
@@ -95,7 +96,7 @@ impl LendingAccount {
     }
 
     #[must_use]
-    pub fn get_network(&self) -> &SimplicityNetwork {
+    pub fn get_network(&self) -> &ElementsNetwork {
         &self.network
     }
 
@@ -122,10 +123,10 @@ impl LendingAccount {
     pub fn attach_issuance(
         ft: &mut FinalTransaction,
         parameters: LendingAccountParameters,
-        funding: UTXO,
+        funding: Utxo,
         auth_script: Script,
         asset_domain: Option<String>,
-        network: SimplicityNetwork,
+        network: ElementsNetwork,
     ) -> Self {
         let issuance = issuance(
             asset_domain.as_deref(),
@@ -264,7 +265,7 @@ impl LendingAccount {
     fn add_nft_issuance_input(
         &self,
         ft: &mut FinalTransaction,
-        utxo: UTXO,
+        utxo: Utxo,
         kind: AssetContractKind,
         branch: Option<LendingAccountWitnessBranch>,
     ) -> IssuanceDetails {
@@ -288,7 +289,7 @@ impl LendingAccount {
 fn issuance(
     asset_domain: Option<&str>,
     kind: AssetContractKind,
-    utxo: &UTXO,
+    utxo: &Utxo,
     amount: u64,
 ) -> IssuanceInput {
     let contract_hash = asset_contract_hash(asset_domain, kind, &utxo.outpoint);

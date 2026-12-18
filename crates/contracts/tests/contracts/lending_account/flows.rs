@@ -1,5 +1,4 @@
-use simplex::TestContext;
-use simplex::transaction::FinalTransaction;
+use simplex::elements::{FinalTransaction, TestContext};
 
 use lending_contracts_v2::lending_offer::OfferType;
 

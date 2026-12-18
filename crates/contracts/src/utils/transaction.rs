@@ -1,4 +1,4 @@
-use simplex::transaction::FinalTransaction;
+use simplex::elements::FinalTransaction;
 
 /// The index the next output added to `ft` gets.
 #[must_use]

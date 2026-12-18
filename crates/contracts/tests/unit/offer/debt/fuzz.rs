@@ -1,5 +1,5 @@
+use simplex::elements::{FuzzMode, TestContext};
 use simplex::fuzz::proptest::prelude::prop_oneof;
-use simplex::{FuzzMode, TestContext};
 
 use lending_contracts_v2::lending_offer::{LendingOfferStorage, SECONDS_PER_YEAR};
 

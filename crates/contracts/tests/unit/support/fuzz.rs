@@ -1,11 +1,11 @@
 use std::fmt::Debug;
 
+use simplex::elements::{FuzzMode, Scenario, TestContext};
 use simplex::fuzz::proptest::prelude::{Just, Strategy, any, prop_oneof};
 use simplex::fuzz::proptest::strategy::ValueTree;
 use simplex::fuzz::proptest::test_runner::TestRunner;
-use simplex::fuzz::{Expect, FuzzProgramValues, Scenario};
+use simplex::fuzz::{Expect, FuzzProgramValues};
 use simplex::program::ProgramSchema;
-use simplex::{FuzzMode, TestContext};
 
 use lending_contracts_v2::utils::rate::RATE_SCALE;
 

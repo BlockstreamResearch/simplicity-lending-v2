@@ -1,6 +1,6 @@
-use simplex::TestContext;
+use simplex::elements::{FinalTransaction, PartialInput, PartialOutput, TestContext, Utxo};
 use simplex::simplicityhl::elements::AssetId;
-use simplex::transaction::{FinalTransaction, NativeSignature, PartialInput, PartialOutput, UTXO};
+use simplex::transaction::NativeSignature;
 
 use lending_contracts_v2::lender_principal_vault::{
     LenderPrincipalVault, LenderPrincipalVaultParameters, LenderPrincipalVaultStorage,
@@ -104,11 +104,11 @@ impl Spend {
 /// the LendingOffer, the LenderNFT and the harvester auth.
 pub struct Fixture {
     pub vault: LenderPrincipalVault,
-    pub vault_utxo: UTXO,
-    pub principal: UTXO,
-    pub lending_offer: UTXO,
-    pub lender_nft: UTXO,
-    pub harvester_auth: UTXO,
+    pub vault_utxo: Utxo,
+    pub principal: Utxo,
+    pub lending_offer: Utxo,
+    pub lender_nft: Utxo,
+    pub harvester_auth: Utxo,
     /// The layout of the transactions the fixture builds, [`Layout::VaultFirst`] by default.
     pub layout: Layout,
 }
@@ -317,7 +317,7 @@ impl Fixture {
 
     /// Creates another UTXO at the vault script holding the same balance. The contract does not
     /// check how a vault is created, so anyone can create one.
-    pub fn duplicate(&mut self, context: &TestContext) -> anyhow::Result<UTXO> {
+    pub fn duplicate(&mut self, context: &TestContext) -> anyhow::Result<Utxo> {
         let balance = self.vault_utxo.explicit_amount();
 
         let mut ft = FinalTransaction::new();
@@ -344,7 +344,7 @@ impl Fixture {
     /// `closes` tells whether it recreates the vault.
     fn spend(
         &self,
-        auth: &[(&UTXO, bool)],
+        auth: &[(&Utxo, bool)],
         closes: bool,
         attach: impl FnOnce(&mut FinalTransaction, &[AuthTransfer]) -> Option<LenderPrincipalVault>,
     ) -> Spend {
@@ -407,7 +407,7 @@ fn storage(
 }
 
 /// Adds the `auth` UTXOs as inputs and their outputs: back to the owner, or burned.
-fn add_auth(tx: &mut FinalTransaction, auth: &[(&UTXO, bool)]) {
+fn add_auth(tx: &mut FinalTransaction, auth: &[(&Utxo, bool)]) {
     for &(utxo, burn) in auth {
         let script = if burn {
             chain::burn_script()
@@ -428,7 +428,7 @@ fn add_auth(tx: &mut FinalTransaction, auth: &[(&UTXO, bool)]) {
 }
 
 /// Pays `amount` into the transaction from the signer's `principal`, with the change back to it.
-fn pay_in(tx: &mut FinalTransaction, principal: &UTXO, amount: u64) {
+fn pay_in(tx: &mut FinalTransaction, principal: &Utxo, amount: u64) {
     let change = principal
         .explicit_amount()
         .checked_sub(amount)
@@ -449,7 +449,7 @@ fn pay_in(tx: &mut FinalTransaction, principal: &UTXO, amount: u64) {
 }
 
 /// Pays `amount` out of the transaction to the owner of the signer's `principal`.
-fn pay_out(tx: &mut FinalTransaction, principal: &UTXO, amount: u64) {
+fn pay_out(tx: &mut FinalTransaction, principal: &Utxo, amount: u64) {
     if amount > 0 {
         tx.add_output(PartialOutput::new(
             principal.txout.script_pubkey.clone(),

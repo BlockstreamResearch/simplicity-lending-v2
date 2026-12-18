@@ -144,7 +144,7 @@ pub(super) fn reference(witness: &mut MetadataWitness) -> bool {
                 params: OfferCreationParams::from(witness.params),
             };
 
-            witness.expected_hash = hash_script(&metadata.script());
+            witness.expected_hash = hash_script(metadata.script().as_bytes());
         }
         _ => {}
     }

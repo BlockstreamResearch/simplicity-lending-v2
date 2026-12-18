@@ -1,5 +1,5 @@
+use simplex::elements::{FuzzMode, TestContext};
 use simplex::fuzz::proptest::prelude::{Strategy, any};
-use simplex::{FuzzMode, TestContext};
 
 use lending_contracts_v2::lending_offer::{CollateralPrice, price_scale};
 

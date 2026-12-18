@@ -1,5 +1,5 @@
 use simplex::Rejection::{Assertion, Unwrap};
-use simplex::{TestContext, UnitMode};
+use simplex::elements::{TestContext, UnitMode};
 
 use lending_contracts_v2::utils::rate::RATE_SCALE;
 
