@@ -10,8 +10,8 @@ use lending_contracts_v2::lender_principal_vault::{
 use lending_contracts_v2::lending_offer::layout::{
     AcceptInput, BorrowerOfferAcceptOutput, CancelInput, CancelOutput, FinalRepaymentInput,
     FinalRepaymentOutput, LenderLiquidationInput, LenderLiquidationOutput, LenderOfferAcceptOutput,
-    PartialRepaymentInput, PartialRepaymentOutput, ThirdPartyLiquidationInput,
-    ThirdPartyLiquidationOutput,
+    LenderThresholdLiquidationInput, LenderThresholdLiquidationOutput, PartialRepaymentInput,
+    PartialRepaymentOutput, ThirdPartyLiquidationInput, ThirdPartyLiquidationOutput,
 };
 use lending_contracts_v2::lending_offer::{
     ActiveOfferUtxos, LendingOffer, LendingOfferParameters, LendingOfferStorage,
@@ -47,9 +47,9 @@ const MIN_VAULT_BALANCE: u64 = 1_000;
 /// The shares the protocol takes.
 #[derive(Debug, Clone, Copy)]
 pub struct Rates {
-    /// The share of the interest paid into the vault.
+    /// The share of the interest.
     pub protocol_fee: u64,
-    /// The share of the locked collateral on a third-party liquidation.
+    /// The share of the locked collateral when an undercollateralized offer is liquidated.
     pub liquidation_collateral_fee: u64,
 }
 
@@ -517,6 +517,25 @@ impl LenderLiquidation {
     }
 }
 
+/// A lender threshold liquidation transaction and the vault it leaves, `None` when the offer had no
+/// vault or the vault closes.
+pub struct LenderThresholdLiquidation {
+    pub tx: FinalTransaction,
+    pub vault: Option<LenderPrincipalVault>,
+}
+
+impl LenderThresholdLiquidation {
+    pub const OFFER_INPUT: usize = Self::input(LenderThresholdLiquidationInput::Offer);
+
+    pub const fn input(input: LenderThresholdLiquidationInput) -> usize {
+        input.index() as usize
+    }
+
+    pub const fn output(output: LenderThresholdLiquidationOutput) -> usize {
+        output.index() as usize
+    }
+}
+
 /// A third-party liquidation transaction and the finalized vault it pays into.
 pub struct ThirdPartyLiquidation {
     pub tx: FinalTransaction,
@@ -790,32 +809,18 @@ impl ActiveFixture {
             tx.add_output(PartialOutput::new(chain::burn_script(), amount, asset));
         }
 
-        // The vault pays out the lender's share and stays with the protocol fee, if any
-        let vault = match &self.vault {
-            None => None,
-            Some((vault, utxo)) => {
-                let shares = vault.available_lender_shares()?;
-                let next = vault.attach_liquidation_withdrawal(
-                    &mut tx,
-                    utxo.clone(),
-                    AuthTransfer {
-                        input_index: LenderLiquidationInput::Offer.index(),
-                        output_index: LenderLiquidationOutput::Offer.index(),
-                    },
-                    AuthTransfer {
-                        input_index: LenderLiquidationInput::LenderNft.index(),
-                        output_index: LenderLiquidationOutput::LenderNft.index(),
-                    },
-                )?;
-                tx.add_output(PartialOutput::new(
-                    signer_script.clone(),
-                    shares,
-                    self.assets.principal,
-                ));
-
-                next
-            }
-        };
+        let vault = self.attach_vault_liquidation(
+            context,
+            &mut tx,
+            AuthTransfer {
+                input_index: LenderLiquidationInput::Offer.index(),
+                output_index: LenderLiquidationOutput::Offer.index(),
+            },
+            AuthTransfer {
+                input_index: LenderLiquidationInput::LenderNft.index(),
+                output_index: LenderLiquidationOutput::LenderNft.index(),
+            },
+        )?;
 
         // The collateral to the lender
         tx.add_output(PartialOutput::new(
@@ -825,6 +830,99 @@ impl ActiveFixture {
         ));
 
         Ok(LenderLiquidation { tx, vault })
+    }
+
+    /// The lender takes the collateral of the offer at `now` with `price` without repaying the
+    /// debt, spending a new Tick and Verifier and, when the offer has a vault, its share of the
+    /// vault. The fees go to the protocol harvester.
+    pub fn lender_threshold_liquidation(
+        &self,
+        context: &TestContext,
+        price: PriceWitness,
+        now: u64,
+    ) -> anyhow::Result<LenderThresholdLiquidation> {
+        let tick = self.oracle.tick(context, now)?;
+        let verifier = self.oracle.verifier(context)?;
+        let signer_script = chain::signer_script(context);
+        let harvester_script = self.offer.harvester_auth().get_script_pubkey();
+
+        let mut tx = FinalTransaction::new();
+
+        // Inputs: the lender NFT, the offer and its collateral, the Tick and the Verifier
+        spend_signer_utxo(
+            &mut tx,
+            &chain::signer_utxo(context, self.assets.lender_nft)?,
+        );
+        let fees = self.offer.attach_lender_threshold_liquidation(
+            &mut tx,
+            self.utxos.clone(),
+            price,
+            now,
+            self.current_vault(),
+        )?;
+        spend_signer_utxo(&mut tx, &tick);
+        self.oracle.attach_verifier(&mut tx, verifier);
+
+        // Outputs: the lender NFT, the offer, the Tick and the Verifier burned
+        for (amount, asset) in [
+            (NFT_AMOUNT, self.assets.lender_nft),
+            (NFT_AMOUNT, self.assets.lending_offer),
+            (now, self.oracle.tick_asset()),
+            (1, self.oracle.verifier_asset()),
+        ] {
+            tx.add_output(PartialOutput::new(chain::burn_script(), amount, asset));
+        }
+
+        // The liquidation fee to the protocol harvester. Without it the collateral of the lender
+        // takes its place, so the protocol fee stays at its position
+        let lender_collateral = PartialOutput::new(
+            signer_script,
+            self.utxos.collateral.explicit_amount() - fees.collateral,
+            self.assets.collateral,
+        );
+        if fees.collateral > 0 {
+            tx.add_output(PartialOutput::new(
+                harvester_script.clone(),
+                fees.collateral,
+                self.assets.collateral,
+            ));
+        } else {
+            tx.add_output(lender_collateral.clone());
+        }
+
+        if fees.principal > 0 {
+            tx.add_output(PartialOutput::new(
+                harvester_script,
+                fees.principal,
+                self.assets.principal,
+            ));
+        }
+
+        let vault = self.attach_vault_liquidation(
+            context,
+            &mut tx,
+            AuthTransfer {
+                input_index: LenderThresholdLiquidationInput::Offer.index(),
+                output_index: LenderThresholdLiquidationOutput::Offer.index(),
+            },
+            AuthTransfer {
+                input_index: LenderThresholdLiquidationInput::LenderNft.index(),
+                output_index: LenderThresholdLiquidationOutput::LenderNft.index(),
+            },
+        )?;
+
+        if fees.collateral > 0 {
+            tx.add_output(lender_collateral);
+        }
+        if fees.principal > 0 {
+            pay_in(
+                &mut tx,
+                &chain::largest_signer_utxo(context, self.assets.principal)?,
+                fees.principal,
+            );
+        }
+
+        Ok(LenderThresholdLiquidation { tx, vault })
     }
 
     /// The signer, as a third party, repays the whole debt at `now` with `price`, spending a new
@@ -893,6 +991,31 @@ impl ActiveFixture {
         );
 
         Ok(ThirdPartyLiquidation { tx, vault })
+    }
+
+    /// Adds the liquidation withdrawal of the vault, which pays out the lender's share and stays
+    /// with the protocol fee, if any, while `offer` and `lender_nft` burn the offer and the lender
+    /// NFT. Adds nothing when the offer has no vault.
+    fn attach_vault_liquidation(
+        &self,
+        context: &TestContext,
+        tx: &mut FinalTransaction,
+        offer: AuthTransfer,
+        lender_nft: AuthTransfer,
+    ) -> anyhow::Result<Option<LenderPrincipalVault>> {
+        let Some((vault, utxo)) = &self.vault else {
+            return Ok(None);
+        };
+
+        let shares = vault.available_lender_shares()?;
+        let next = vault.attach_liquidation_withdrawal(tx, utxo.clone(), offer, lender_nft)?;
+        tx.add_output(PartialOutput::new(
+            chain::signer_script(context),
+            shares,
+            self.assets.principal,
+        ));
+
+        Ok(next)
     }
 
     /// Adds the vault that `payment` goes into: a new one when the offer has no vault, created
