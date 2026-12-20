@@ -1,15 +1,11 @@
-use std::lib::asserts::assert_eq_256;
-use std::lib::u64::math::gt_64;
-use std::lib::utxo::asserts::asset_id_with_amount::assert_explicit_output_asset_id_with_amount;
-use std::lib::utxo::getters::script_hash::get_output_script_hash;
-
 use crate::contracts::offer::checks::{
     assert_active_offer_input,
     current_time,
     current_collateral_price,
     assert_offer_collateral_input,
     assert_offer_burned,
-    assert_debt_repaid
+    assert_debt_repaid,
+    assert_liquidation_fee_output
 };
 use crate::contracts::offer::debt::{Debt, debt_at};
 use crate::contracts::offer::health::is_liquidatable;
@@ -19,8 +15,6 @@ use crate::contracts::offer::storage::{
     get_liquidation_loan_to_value,
     get_locked_collateral
 };
-use crate::contracts::utils::auth::asset_auth_script_hash;
-use crate::contracts::utils::rate::apply_rate;
 use crate::contracts::vault::storage::VaultStorage;
 
 // (price_witness, current_vault)
@@ -98,26 +92,5 @@ pub fn third_party_liquidation(
 
     assert_debt_repaid(storage, debt, current_vault, vault_input, vault_output);
 
-    let liquidation_collateral_fee: u64 = apply_rate(
-        locked_collateral,
-        param::LIQUIDATION_COLLATERAL_FEE_RATE
-    );
-
-    match gt_64(liquidation_collateral_fee, 0) {
-        true => {
-            assert_explicit_output_asset_id_with_amount(
-                protocol_collateral_output,
-                param::COLLATERAL_ASSET_ID,
-                liquidation_collateral_fee
-            );
-            assert_eq_256(
-                get_output_script_hash(protocol_collateral_output),
-                asset_auth_script_hash(
-                    param::ASSET_AUTH_TAPLEAF_HASH,
-                    param::PROTOCOL_HARVESTER_ASSET_ID
-                )
-            );
-        },
-        false => {},
-    };
+    assert_liquidation_fee_output(protocol_collateral_output, locked_collateral);
 }
