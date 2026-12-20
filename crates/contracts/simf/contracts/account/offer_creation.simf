@@ -72,7 +72,7 @@ pub fn max_offer_duration() -> u64 {
 }
 
 /// The terms keep the offer serviceable: the end of the term fits a u64, and so does the whole
-/// debt over the term, so repayment and third party liquidation can compute the debt at least
+/// debt over the term, so repayment and liquidation can compute the debt at least
 /// until the term ends.
 pub fn assert_serviceable_terms(
     principal_amount: u64,

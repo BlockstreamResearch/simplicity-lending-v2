@@ -23,6 +23,10 @@ use crate::contracts::offer::spending_paths::final_repayment::{
     final_repayment_inputs,
     final_repayment_outputs
 };
+use crate::contracts::offer::spending_paths::lender_threshold_liquidation::{
+    lender_threshold_liquidation_inputs,
+    lender_threshold_liquidation_outputs
+};
 use crate::tests::support::dispatch::{assert_selects_one_of, is_selected};
 
 fn assert_layout_2(actual: (u32, u32), expected: (u32, u32)) {
@@ -94,6 +98,8 @@ fn assert_layout_6(
 // 11: partial_repayment_outputs() == LAYOUT_6
 // 12: final_repayment_inputs() == LAYOUT_5
 // 13: final_repayment_outputs() == LAYOUT_4
+// 14: lender_threshold_liquidation_inputs() == LAYOUT_6
+// 15: lender_threshold_liquidation_outputs() == LAYOUT_6
 fn main() {
     let fn_idx: u8 = witness::FUNCTION_INDEX;
 
@@ -103,7 +109,7 @@ fn main() {
     let layout_5: (u32, u32, u32, u32, u32) = witness::LAYOUT_5;
     let layout_6: (u32, u32, u32, u32, u32, u32) = witness::LAYOUT_6;
 
-    assert_selects_one_of(fn_idx, 14);
+    assert_selects_one_of(fn_idx, 16);
 
     match is_selected(0, fn_idx) {
         false => {},
@@ -173,5 +179,15 @@ fn main() {
     match is_selected(13, fn_idx) {
         false => {},
         true => { assert_layout_4(final_repayment_outputs(), layout_4) }
+    };
+
+    match is_selected(14, fn_idx) {
+        false => {},
+        true => { assert_layout_6(lender_threshold_liquidation_inputs(), layout_6) }
+    };
+
+    match is_selected(15, fn_idx) {
+        false => {},
+        true => { assert_layout_6(lender_threshold_liquidation_outputs(), layout_6) }
     };
 }

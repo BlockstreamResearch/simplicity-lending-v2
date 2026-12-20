@@ -30,6 +30,10 @@ pub enum LendingOfferWitnessBranch {
     LenderLiquidation {
         current_vault: Option<LenderPrincipalVaultStorage>,
     },
+    LenderThresholdLiquidation {
+        price: PriceWitness,
+        current_vault: Option<LenderPrincipalVaultStorage>,
+    },
     ThirdPartyLiquidation {
         price: PriceWitness,
         current_vault: Option<LenderPrincipalVaultStorage>,
@@ -61,11 +65,20 @@ impl LendingOfferWitnessBranch {
                     .as_ref()
                     .map(LenderPrincipalVaultStorageTuple::from),
             ))),
-            Self::LenderLiquidation { current_vault } => Right(Right(Left(
+            Self::LenderLiquidation { current_vault } => Right(Right(Left(Left(
                 current_vault
                     .as_ref()
                     .map(LenderPrincipalVaultStorageTuple::from),
-            ))),
+            )))),
+            Self::LenderThresholdLiquidation {
+                price,
+                current_vault,
+            } => Right(Right(Left(Right((
+                PriceWitnessTuple::from(&price),
+                current_vault
+                    .as_ref()
+                    .map(LenderPrincipalVaultStorageTuple::from),
+            ))))),
             Self::ThirdPartyLiquidation {
                 price,
                 current_vault,

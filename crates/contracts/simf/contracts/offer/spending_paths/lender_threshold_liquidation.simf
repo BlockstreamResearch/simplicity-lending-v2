@@ -1,0 +1,125 @@
+use std::lib::u64::math::gt_64;
+
+use crate::contracts::offer::checks::{
+    assert_active_offer_input,
+    current_time,
+    current_collateral_price,
+    assert_offer_collateral_input,
+    assert_offer_burned,
+    assert_offer_vault_input,
+    assert_liquidation_fee_output,
+    assert_protocol_output
+};
+use crate::contracts::offer::debt::{Debt, debt_at};
+use crate::contracts::offer::health::is_liquidatable;
+use crate::contracts::offer::oracle::{CollateralPrice, PriceWitness, assert_oracle_utxo_burned};
+use crate::contracts::offer::storage::{
+    OfferStorage,
+    get_lender_asset_id,
+    get_liquidation_loan_to_value,
+    get_locked_collateral
+};
+use crate::contracts::utils::auth::assert_auth_transfer;
+use crate::contracts::utils::rate::apply_rate;
+use crate::contracts::vault::storage::VaultStorage;
+
+// (price_witness, current_vault)
+pub type LenderThresholdLiquidationParams = (PriceWitness, Option<VaultStorage>);
+
+// Layout
+//
+// | # | Input                 | Output                                          |
+// |---|-----------------------|-------------------------------------------------|
+// | 0 | lender NFT            | lender NFT burned                               |
+// | 1 | offer                 | offer burned                                    |
+// | 2 | collateral under SA   | Tick burned                                     |
+// | 3 | Tick                  | Verifier burned                                 |
+// | 4 | Verifier              | protocol collateral under harvester AssetAuth,  |
+// |   |                       | if the liquidation fee is not zero              |
+// | 5 | vault, if has_vault   | protocol principal under harvester AssetAuth,   |
+// |   |                       | if the protocol fee is not zero                 |
+//
+// The vault places its own output.
+
+// (lender_nft, offer, collateral, tick, verifier, vault)
+pub type LenderThresholdLiquidationInputs = (u32, u32, u32, u32, u32, u32);
+
+pub fn lender_threshold_liquidation_inputs() -> LenderThresholdLiquidationInputs {
+    (0, 1, 2, 3, 4, 5)
+}
+
+// (lender_nft, offer, tick, verifier, protocol_collateral, protocol_principal)
+pub type LenderThresholdLiquidationOutputs = (u32, u32, u32, u32, u32, u32);
+
+pub fn lender_threshold_liquidation_outputs() -> LenderThresholdLiquidationOutputs {
+    (0, 1, 2, 3, 4, 5)
+}
+
+/// The lender takes the locked collateral of a liquidatable offer without repaying the debt, which
+/// would only return to them. They pay the protocol harvester what a third party liquidation would:
+/// the liquidation fee out of the collateral and the protocol fee of the interest due. The offer,
+/// the lender NFT, the Tick and the Verifier are burned, and the vault of the offer, if it has one,
+/// is spent too.
+pub fn lender_threshold_liquidation(
+    storage: OfferStorage,
+    params: LenderThresholdLiquidationParams
+) {
+    let (price_witness, current_vault): LenderThresholdLiquidationParams = params;
+    let (
+        lender_nft_input,
+        offer_input,
+        collateral_input,
+        tick_input,
+        verifier_input,
+        vault_input
+    ): LenderThresholdLiquidationInputs = lender_threshold_liquidation_inputs();
+    let (
+        lender_nft_output,
+        offer_output,
+        tick_output,
+        verifier_output,
+        protocol_collateral_output,
+        protocol_principal_output
+    ): LenderThresholdLiquidationOutputs = lender_threshold_liquidation_outputs();
+
+    assert_active_offer_input(offer_input, storage);
+
+    let locked_collateral: u64 = get_locked_collateral(storage);
+
+    assert_auth_transfer(lender_nft_input, lender_nft_output, get_lender_asset_id(storage), true);
+    assert_offer_collateral_input(collateral_input, locked_collateral);
+
+    let now: u64 = current_time(tick_input);
+    let price: CollateralPrice = current_collateral_price(verifier_input, price_witness, now);
+    let (interest_due, current_debt): Debt = debt_at(storage, now);
+
+    assert!(is_liquidatable(
+        get_liquidation_loan_to_value(storage),
+        current_debt,
+        locked_collateral,
+        price
+    ));
+
+    assert_offer_burned(offer_input, offer_output);
+    assert_oracle_utxo_burned(tick_input, tick_output);
+    assert_oracle_utxo_burned(verifier_input, verifier_output);
+
+    assert_offer_vault_input(storage, current_vault, vault_input);
+
+    assert_liquidation_fee_output(protocol_collateral_output, locked_collateral);
+
+    // The debt is not repaid into the vault, so the protocol fee of its interest goes straight to
+    // the protocol harvester
+    let protocol_fee: u64 = apply_rate(interest_due, param::PROTOCOL_FEE_RATE);
+
+    match gt_64(protocol_fee, 0) {
+        true => {
+            assert_protocol_output(
+                protocol_principal_output,
+                param::PRINCIPAL_ASSET_ID,
+                protocol_fee
+            )
+        },
+        false => {},
+    };
+}

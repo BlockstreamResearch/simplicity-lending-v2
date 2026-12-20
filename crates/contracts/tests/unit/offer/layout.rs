@@ -8,8 +8,8 @@ use lending_contracts_v2::artifacts::tests::offer::layout::derived_layout::{
 use lending_contracts_v2::lending_offer::layout::{
     AcceptInput, BorrowerOfferAcceptOutput, CancelInput, CancelOutput, FinalRepaymentInput,
     FinalRepaymentOutput, LenderLiquidationInput, LenderLiquidationOutput, LenderOfferAcceptOutput,
-    PartialRepaymentInput, PartialRepaymentOutput, ThirdPartyLiquidationInput,
-    ThirdPartyLiquidationOutput,
+    LenderThresholdLiquidationInput, LenderThresholdLiquidationOutput, PartialRepaymentInput,
+    PartialRepaymentOutput, ThirdPartyLiquidationInput, ThirdPartyLiquidationOutput,
 };
 
 use crate::support::case::DispatchCase;
@@ -31,9 +31,11 @@ enum Function {
     PartialRepaymentOutputs = 11,
     FinalRepaymentInputs = 12,
     FinalRepaymentOutputs = 13,
+    LenderThresholdLiquidationInputs = 14,
+    LenderThresholdLiquidationOutputs = 15,
 }
 
-const FUNCTIONS: u8 = 14;
+const FUNCTIONS: u8 = 16;
 
 /// Every layout function with the positions the SDK places its elements at, in the order of the
 /// tuple it returns. The accept outputs shared by both offer types are checked against the
@@ -177,6 +179,28 @@ fn sdk_layouts() -> Vec<(Function, Vec<u32>)> {
                 FinalRepaymentOutput::Offer.index(),
                 FinalRepaymentOutput::Tick.index(),
                 FinalRepaymentOutput::Vault.index(),
+            ]),
+        ),
+        (
+            LenderThresholdLiquidationInputs,
+            positions([
+                LenderThresholdLiquidationInput::LenderNft.index(),
+                LenderThresholdLiquidationInput::Offer.index(),
+                LenderThresholdLiquidationInput::Collateral.index(),
+                LenderThresholdLiquidationInput::Tick.index(),
+                LenderThresholdLiquidationInput::Verifier.index(),
+                LenderThresholdLiquidationInput::Vault.index(),
+            ]),
+        ),
+        (
+            LenderThresholdLiquidationOutputs,
+            positions([
+                LenderThresholdLiquidationOutput::LenderNft.index(),
+                LenderThresholdLiquidationOutput::Offer.index(),
+                LenderThresholdLiquidationOutput::Tick.index(),
+                LenderThresholdLiquidationOutput::Verifier.index(),
+                LenderThresholdLiquidationOutput::ProtocolCollateral.index(),
+                LenderThresholdLiquidationOutput::ProtocolPrincipal.index(),
             ]),
         ),
     ]
