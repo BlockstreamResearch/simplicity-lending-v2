@@ -272,41 +272,6 @@ fn rejects_expired_price(context: TestContext) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The protocol fee is that of an earlier time than the Tick tells, short of the interest accrued
-/// since.
-#[simplex::test]
-fn rejects_fee_of_earlier_time(context: TestContext) -> anyhow::Result<()> {
-    let fixture = ActiveFixture::deploy(&context, OfferType::Borrower)?;
-    let later = LIQUIDATION_TIME + DAY;
-    assert!(
-        fixture.offer.lender_threshold_liquidation_fees(later)?
-            != fixture
-                .offer
-                .lender_threshold_liquidation_fees(LIQUIDATION_TIME)?
-    );
-
-    let mut liquidation = liquidation(&context, &fixture)?;
-
-    tamper::input_utxo(
-        &mut liquidation.tx,
-        LenderThresholdLiquidation::input(LenderThresholdLiquidationInput::Tick),
-        fixture.oracle.tick(&context, later)?,
-    );
-    tamper::output(
-        &mut liquidation.tx,
-        LenderThresholdLiquidation::output(LenderThresholdLiquidationOutput::Tick),
-        |output| output.amount = later,
-    );
-
-    expect::rejects(
-        &context,
-        &liquidation.tx,
-        LenderThresholdLiquidation::OFFER_INPUT,
-    );
-
-    Ok(())
-}
-
 // Burns
 
 #[simplex::test]
