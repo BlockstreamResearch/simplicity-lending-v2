@@ -1,24 +1,14 @@
 use std::lib::u64::math::gt_64;
 
 use crate::contracts::offer::checks::{
-    assert_active_offer_input,
-    current_time,
-    current_collateral_price,
-    assert_offer_collateral_input,
-    assert_offer_burned,
+    assert_threshold_liquidation,
     assert_offer_vault_input,
     assert_liquidation_fee_output,
     assert_protocol_output
 };
-use crate::contracts::offer::debt::{Debt, debt_at};
-use crate::contracts::offer::health::is_liquidatable;
-use crate::contracts::offer::oracle::{CollateralPrice, PriceWitness, assert_oracle_utxo_burned};
-use crate::contracts::offer::storage::{
-    OfferStorage,
-    get_lender_asset_id,
-    get_liquidation_loan_to_value,
-    get_locked_collateral
-};
+use crate::contracts::offer::debt::Debt;
+use crate::contracts::offer::oracle::PriceWitness;
+use crate::contracts::offer::storage::{OfferStorage, get_lender_asset_id, get_locked_collateral};
 use crate::contracts::utils::auth::assert_auth_transfer;
 use crate::contracts::utils::rate::apply_rate;
 use crate::contracts::vault::storage::VaultStorage;
@@ -82,31 +72,23 @@ pub fn lender_threshold_liquidation(
         protocol_principal_output
     ): LenderThresholdLiquidationOutputs = lender_threshold_liquidation_outputs();
 
-    assert_active_offer_input(offer_input, storage);
-
-    let locked_collateral: u64 = get_locked_collateral(storage);
+    let (interest_due, _): Debt = assert_threshold_liquidation(
+        storage,
+        price_witness,
+        offer_input,
+        collateral_input,
+        tick_input,
+        verifier_input,
+        offer_output,
+        tick_output,
+        verifier_output
+    );
 
     assert_auth_transfer(lender_nft_input, lender_nft_output, get_lender_asset_id(storage), true);
-    assert_offer_collateral_input(collateral_input, locked_collateral);
-
-    let now: u64 = current_time(tick_input);
-    let price: CollateralPrice = current_collateral_price(verifier_input, price_witness, now);
-    let (interest_due, current_debt): Debt = debt_at(storage, now);
-
-    assert!(is_liquidatable(
-        get_liquidation_loan_to_value(storage),
-        current_debt,
-        locked_collateral,
-        price
-    ));
-
-    assert_offer_burned(offer_input, offer_output);
-    assert_oracle_utxo_burned(tick_input, tick_output);
-    assert_oracle_utxo_burned(verifier_input, verifier_output);
 
     assert_offer_vault_input(storage, current_vault, vault_input);
 
-    assert_liquidation_fee_output(protocol_collateral_output, locked_collateral);
+    assert_liquidation_fee_output(protocol_collateral_output, get_locked_collateral(storage));
 
     // The debt is not repaid into the vault, so the protocol fee of its interest goes straight to
     // the protocol harvester

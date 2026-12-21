@@ -9,15 +9,19 @@ use std::lib::utxo::asserts::asset_id_with_amount::{
 use std::lib::utxo::getters::asset_id::get_explicit_current_asset_id;
 use std::lib::utxo::getters::script_hash::{get_input_script_hash, get_output_script_hash};
 
-use crate::contracts::offer::debt::Debt;
+use crate::contracts::offer::debt::{Debt, debt_at};
+use crate::contracts::offer::health::is_liquidatable;
 use crate::contracts::offer::oracle::{
     CollateralPrice,
     PriceWitness,
+    assert_oracle_utxo_burned,
     tick_time,
     verified_collateral_price
 };
 use crate::contracts::offer::storage::{
     OfferStorage,
+    get_liquidation_loan_to_value,
+    get_locked_collateral,
     script_hash_for,
     is_active,
     is_borrower_offer,
@@ -225,6 +229,49 @@ pub fn assert_offer_burned(
         get_explicit_current_asset_id(),
         true
     );
+}
+
+// Threshold liquidation
+
+/// The offer at `offer_input` is active and liquidatable at the price of the Verifier at
+/// `verifier_input`, when the Tick at `tick_input` says what time it is. Its collateral is spent at
+/// `collateral_input`, and the offer, the Tick and the Verifier are burned at the given outputs.
+/// Returns the debt at that time.
+pub fn assert_threshold_liquidation(
+    storage: OfferStorage,
+    price_witness: PriceWitness,
+    offer_input: u32,
+    collateral_input: u32,
+    tick_input: u32,
+    verifier_input: u32,
+    offer_output: u32,
+    tick_output: u32,
+    verifier_output: u32
+) -> Debt {
+    assert_active_offer_input(offer_input, storage);
+
+    let locked_collateral: u64 = get_locked_collateral(storage);
+
+    assert_offer_collateral_input(collateral_input, locked_collateral);
+
+    let now: u64 = current_time(tick_input);
+    let price: CollateralPrice = current_collateral_price(verifier_input, price_witness, now);
+
+    let debt: Debt = debt_at(storage, now);
+    let (_, current_debt): Debt = debt;
+
+    assert!(is_liquidatable(
+        get_liquidation_loan_to_value(storage),
+        current_debt,
+        locked_collateral,
+        price
+    ));
+
+    assert_offer_burned(offer_input, offer_output);
+    assert_oracle_utxo_burned(tick_input, tick_output);
+    assert_oracle_utxo_burned(verifier_input, verifier_output);
+
+    debt
 }
 
 // Vault
