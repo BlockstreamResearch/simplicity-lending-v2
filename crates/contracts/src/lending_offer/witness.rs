@@ -65,15 +65,15 @@ impl LendingOfferWitnessBranch {
                     .as_ref()
                     .map(LenderPrincipalVaultStorageTuple::from),
             ))),
-            Self::LenderLiquidation { current_vault } => Right(Right(Left(Left(
+            Self::LenderLiquidation { current_vault } => Right(Right(Left(
                 current_vault
                     .as_ref()
                     .map(LenderPrincipalVaultStorageTuple::from),
-            )))),
+            ))),
             Self::LenderThresholdLiquidation {
                 price,
                 current_vault,
-            } => Right(Right(Left(Right((
+            } => Right(Right(Right(Left((
                 PriceWitnessTuple::from(&price),
                 current_vault
                     .as_ref()
@@ -82,12 +82,12 @@ impl LendingOfferWitnessBranch {
             Self::ThirdPartyLiquidation {
                 price,
                 current_vault,
-            } => Right(Right(Right((
+            } => Right(Right(Right(Right((
                 PriceWitnessTuple::from(&price),
                 current_vault
                     .as_ref()
                     .map(LenderPrincipalVaultStorageTuple::from),
-            )))),
+            ))))),
         };
 
         LendingOfferWitness {
