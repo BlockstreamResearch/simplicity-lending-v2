@@ -8,8 +8,8 @@ use lending_contracts_v2::utils::auth_transfer::AuthTransfer;
 
 use crate::lending_offer::fixture::{
     ACCEPTANCE_TIME, Accept, ActiveFixture, Assets, Cancel, DAY, DECIMALS, FinalRepayment,
-    LenderLiquidation, OFFER_DURATION, PRICE_VALIDITY, PendingFixture, Repayment,
-    ThirdPartyLiquidation, valid_price,
+    LenderLiquidation, LenderThresholdLiquidation, OFFER_DURATION, PRICE_VALIDITY, PendingFixture,
+    Repayment, ThirdPartyLiquidation, valid_price,
 };
 use crate::support::{chain, cost};
 
@@ -297,6 +297,49 @@ fn liquidated_by_lender(context: TestContext) -> anyhow::Result<()> {
             .ok_or_else(|| anyhow::anyhow!("the protocol fee stays in the vault"))?;
         Vault::created(&context, &liquidation.tx, vault)?
             .harvester_closes(&context, &fixture.assets)?;
+    }
+
+    Ok(())
+}
+
+/// The borrower repays part, the price falls, and the lender takes the collateral and its share of
+/// the vault without repaying the debt. The protocol harvester closes the vault.
+#[simplex::test]
+fn liquidated_by_lender_below_threshold(context: TestContext) -> anyhow::Result<()> {
+    for (offer_type, repays_first) in [
+        (OfferType::Borrower, true),
+        (OfferType::Lender, true),
+        (OfferType::Borrower, false),
+    ] {
+        let mut fixture = accepted(&context, offer_type)?;
+
+        if repays_first {
+            repay_part(&context, &mut fixture, 10, 500_000, 0)?;
+        }
+
+        let now = ACCEPTANCE_TIME + 20 * DAY;
+        let price = fixture
+            .oracle
+            .price(LOW_PRICE, DECIMALS, now + PRICE_VALIDITY);
+        let liquidation = fixture.lender_threshold_liquidation(&context, price, now)?;
+        let label = match repays_first {
+            true => "lender threshold liquidation, vault",
+            false => "lender threshold liquidation, no vault",
+        };
+        report(
+            &context,
+            label,
+            &liquidation.tx,
+            LenderThresholdLiquidation::OFFER_INPUT,
+        )?;
+
+        match liquidation.vault {
+            None => {
+                chain::broadcast(&context, &liquidation.tx)?;
+            }
+            Some(vault) => Vault::created(&context, &liquidation.tx, vault)?
+                .harvester_closes(&context, &fixture.assets)?,
+        }
     }
 
     Ok(())

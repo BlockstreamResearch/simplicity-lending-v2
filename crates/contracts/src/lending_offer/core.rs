@@ -21,6 +21,16 @@ pub struct PartialRepaymentAmounts {
     pub collateral_to_unlock: u64,
 }
 
+/// What the protocol harvester receives when the lender takes the collateral of a liquidatable
+/// offer, each under its AssetAuth and only when not zero.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LenderThresholdLiquidationFees {
+    /// The liquidation fee, in the collateral asset.
+    pub collateral: u64,
+    /// The protocol fee of the interest due, in the principal asset.
+    pub principal: u64,
+}
+
 /// The UTXOs a pending offer spends together: the offer, the counterparty NFT and the asset the
 /// creator locked, both under the ScriptAuth of the offer.
 #[derive(Debug, Clone)]
@@ -156,7 +166,7 @@ impl LendingOffer {
         )
     }
 
-    /// The AssetAuth of the protocol harvester, which receives the liquidation fee.
+    /// The AssetAuth of the protocol harvester, which receives the fees of a liquidation.
     #[must_use]
     pub fn harvester_auth(&self) -> AssetAuth {
         AssetAuth::new(
@@ -177,7 +187,7 @@ impl LendingOffer {
         self.storage.debt_at(now)
     }
 
-    /// Whether a third party can liquidate the offer at `now` and `price`.
+    /// Whether the debt at `now` lets a third party or the lender liquidate the offer at `price`.
     ///
     /// # Errors
     /// Returns an error if `now` is before the interest start time or the state is inconsistent.
@@ -194,8 +204,8 @@ impl LendingOffer {
         ))
     }
 
-    /// The share of the locked collateral the protocol harvester takes on a third-party
-    /// liquidation.
+    /// The share of the locked collateral the protocol harvester takes when a liquidatable offer
+    /// is liquidated.
     ///
     /// # Errors
     /// Returns [`LendingOfferError::AccountingOverflow`] if the state is inconsistent.
@@ -205,6 +215,27 @@ impl LendingOffer {
             self.parameters.liquidation_collateral_fee_rate,
         )
         .ok_or(LendingOfferError::AccountingOverflow)
+    }
+
+    /// The fees of a [`lender_threshold_liquidation`](Self::attach_lender_threshold_liquidation)
+    /// at `now`.
+    ///
+    /// # Errors
+    /// Returns an error if `now` is before the interest start time or the accounting overflows.
+    pub fn lender_threshold_liquidation_fees(
+        &self,
+        now: u64,
+    ) -> Result<LenderThresholdLiquidationFees, LendingOfferError> {
+        let principal = apply_rate(
+            self.debt_at(now)?.interest_due,
+            self.parameters.vault_parameters.protocol_fee_rate,
+        )
+        .ok_or(LendingOfferError::AccountingOverflow)?;
+
+        Ok(LenderThresholdLiquidationFees {
+            collateral: self.liquidation_collateral_fee()?,
+            principal,
+        })
     }
 
     // Outputs
@@ -346,6 +377,33 @@ impl LendingOffer {
             utxos,
             &LendingOfferWitnessBranch::LenderLiquidation { current_vault },
         );
+    }
+
+    /// Spends `utxos` for the lender to take the collateral of the offer, liquidatable at `now`
+    /// with the collateral `price`, without repaying the debt. Returns the fees the protocol
+    /// harvester receives. The vault, which `current_vault` holds when the offer has one, is spent
+    /// through its liquidation withdrawal.
+    ///
+    /// # Errors
+    /// Returns an error if `now` is before the interest start time or the accounting overflows.
+    pub fn attach_lender_threshold_liquidation(
+        &self,
+        ft: &mut FinalTransaction,
+        utxos: ActiveOfferUtxos,
+        price: PriceWitness,
+        now: u64,
+        current_vault: Option<LenderPrincipalVaultStorage>,
+    ) -> Result<LenderThresholdLiquidationFees, LendingOfferError> {
+        let fees = self.lender_threshold_liquidation_fees(now)?;
+
+        let branch = LendingOfferWitnessBranch::LenderThresholdLiquidation {
+            price,
+            current_vault,
+        };
+
+        self.attach_active_inputs(ft, utxos, &branch);
+
+        Ok(fees)
     }
 
     /// Spends `utxos` for a third party to repay the whole debt at `now` with the collateral

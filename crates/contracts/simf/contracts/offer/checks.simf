@@ -1,5 +1,6 @@
 use std::lib::asserts::{assert_eq_32, assert_eq_256};
 use std::lib::binary::not;
+use std::lib::u64::math::gt_64;
 use std::lib::utxo::asserts::asset_id::{assert_explicit_input_asset_id, assert_explicit_output_asset_id};
 use std::lib::utxo::asserts::asset_id_with_amount::{
     assert_explicit_input_asset_id_with_amount,
@@ -8,15 +9,19 @@ use std::lib::utxo::asserts::asset_id_with_amount::{
 use std::lib::utxo::getters::asset_id::get_explicit_current_asset_id;
 use std::lib::utxo::getters::script_hash::{get_input_script_hash, get_output_script_hash};
 
-use crate::contracts::offer::debt::Debt;
+use crate::contracts::offer::debt::{Debt, debt_at};
+use crate::contracts::offer::health::is_liquidatable;
 use crate::contracts::offer::oracle::{
     CollateralPrice,
     PriceWitness,
+    assert_oracle_utxo_burned,
     tick_time,
     verified_collateral_price
 };
 use crate::contracts::offer::storage::{
     OfferStorage,
+    get_liquidation_loan_to_value,
+    get_locked_collateral,
     script_hash_for,
     is_active,
     is_borrower_offer,
@@ -31,7 +36,12 @@ use crate::contracts::offer::vault_funding::{
     assert_current_vault,
     assert_vault_funding
 };
-use crate::contracts::utils::auth::{script_auth_script_hash, assert_auth_transfer};
+use crate::contracts::utils::auth::{
+    asset_auth_script_hash,
+    script_auth_script_hash,
+    assert_auth_transfer
+};
+use crate::contracts::utils::rate::apply_rate;
 use crate::contracts::vault::storage::VaultStorage;
 
 // Offer roles
@@ -171,6 +181,43 @@ pub fn assert_offer_collateral_output(
     );
 }
 
+/// The output at `output_index` pays `amount` of `asset_id` to the protocol harvester, under its
+/// AssetAuth.
+pub fn assert_protocol_output(
+    output_index: u32,
+    asset_id: u256,
+    amount: u64
+) {
+    assert_explicit_output_asset_id_with_amount(output_index, asset_id, amount);
+    assert_eq_256(
+        get_output_script_hash(output_index),
+        asset_auth_script_hash(param::ASSET_AUTH_TAPLEAF_HASH, param::PROTOCOL_HARVESTER_ASSET_ID)
+    );
+}
+
+/// The liquidation fee of `locked_collateral` goes to the protocol harvester at `output_index`,
+/// unless it is zero.
+pub fn assert_liquidation_fee_output(
+    output_index: u32,
+    locked_collateral: u64
+) {
+    let liquidation_collateral_fee: u64 = apply_rate(
+        locked_collateral,
+        param::LIQUIDATION_COLLATERAL_FEE_RATE
+    );
+
+    match gt_64(liquidation_collateral_fee, 0) {
+        true => {
+            assert_protocol_output(
+                output_index,
+                param::COLLATERAL_ASSET_ID,
+                liquidation_collateral_fee
+            )
+        },
+        false => {},
+    };
+}
+
 /// The offer at `offer_input_index` is burned into the OP_RETURN at `offer_output_index`.
 pub fn assert_offer_burned(
     offer_input_index: u32,
@@ -182,6 +229,49 @@ pub fn assert_offer_burned(
         get_explicit_current_asset_id(),
         true
     );
+}
+
+// Threshold liquidation
+
+/// The offer at `offer_input` is active and liquidatable at the price of the Verifier at
+/// `verifier_input`, when the Tick at `tick_input` says what time it is. Its collateral is spent at
+/// `collateral_input`, and the offer, the Tick and the Verifier are burned at the given outputs.
+/// Returns the debt at that time.
+pub fn assert_threshold_liquidation(
+    storage: OfferStorage,
+    price_witness: PriceWitness,
+    offer_input: u32,
+    collateral_input: u32,
+    tick_input: u32,
+    verifier_input: u32,
+    offer_output: u32,
+    tick_output: u32,
+    verifier_output: u32
+) -> Debt {
+    assert_active_offer_input(offer_input, storage);
+
+    let locked_collateral: u64 = get_locked_collateral(storage);
+
+    assert_offer_collateral_input(collateral_input, locked_collateral);
+
+    let now: u64 = current_time(tick_input);
+    let price: CollateralPrice = current_collateral_price(verifier_input, price_witness, now);
+
+    let debt: Debt = debt_at(storage, now);
+    let (_, current_debt): Debt = debt;
+
+    assert!(is_liquidatable(
+        get_liquidation_loan_to_value(storage),
+        current_debt,
+        locked_collateral,
+        price
+    ));
+
+    assert_offer_burned(offer_input, offer_output);
+    assert_oracle_utxo_burned(tick_input, tick_output);
+    assert_oracle_utxo_burned(verifier_input, verifier_output);
+
+    debt
 }
 
 // Vault

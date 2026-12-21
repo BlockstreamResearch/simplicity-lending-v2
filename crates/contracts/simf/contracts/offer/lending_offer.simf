@@ -8,6 +8,10 @@ use crate::contracts::offer::spending_paths::lender_liquidation::{
     LenderLiquidationParams,
     lender_liquidation
 };
+use crate::contracts::offer::spending_paths::lender_threshold_liquidation::{
+    LenderThresholdLiquidationParams,
+    lender_threshold_liquidation
+};
 use crate::contracts::offer::spending_paths::partial_repayment::{
     PartialRepaymentParams,
     partial_repayment
@@ -21,7 +25,11 @@ use crate::contracts::offer::storage::{OfferStorage, assert_storage_with_current
 type PendingPath = Either<AcceptParams, CancelParams>;
 
 type RepaymentPath = Either<PartialRepaymentParams, FinalRepaymentParams>;
-type LiquidationPath = Either<LenderLiquidationParams, ThirdPartyLiquidationParams>;
+type ThresholdLiquidationPath = Either<
+    LenderThresholdLiquidationParams,
+    ThirdPartyLiquidationParams
+>;
+type LiquidationPath = Either<LenderLiquidationParams, ThresholdLiquidationPath>;
 
 type ActivePath = Either<RepaymentPath, LiquidationPath>;
 
@@ -58,8 +66,15 @@ fn main() {
                         Left(current_vault: LenderLiquidationParams) => {
                             lender_liquidation(storage, current_vault)
                         },
-                        Right(params: ThirdPartyLiquidationParams) => {
-                            third_party_liquidation(storage, params)
+                        Right(threshold_path: ThresholdLiquidationPath) => {
+                            match threshold_path {
+                                Left(params: LenderThresholdLiquidationParams) => {
+                                    lender_threshold_liquidation(storage, params)
+                                },
+                                Right(params: ThirdPartyLiquidationParams) => {
+                                    third_party_liquidation(storage, params)
+                                }
+                            }
                         }
                     }
                 }

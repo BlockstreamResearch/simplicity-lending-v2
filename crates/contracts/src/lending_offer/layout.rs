@@ -114,6 +114,52 @@ positions! {
     }
 }
 
+// Lender threshold liquidation
+//
+// | # | Input                 | Output                                          |
+// |---|-----------------------|-------------------------------------------------|
+// | 0 | lender NFT            | lender NFT burned                               |
+// | 1 | offer                 | offer burned                                    |
+// | 2 | collateral under SA   | Tick burned                                     |
+// | 3 | Tick                  | Verifier burned                                 |
+// | 4 | Verifier              | protocol collateral under harvester AssetAuth,  |
+// |   |                       | if the liquidation fee is not zero              |
+// | 5 | vault, if has_vault   | protocol principal under harvester AssetAuth,   |
+// |   |                       | if the protocol fee is not zero                 |
+//
+// The vault places its own output.
+
+positions! {
+    LenderThresholdLiquidationInput {
+        LenderNft,
+        Offer,
+        /// Under the ScriptAuth of the offer.
+        Collateral,
+        Tick,
+        Verifier,
+        /// Only when the offer has a vault.
+        Vault,
+    }
+}
+
+positions! {
+    LenderThresholdLiquidationOutput {
+        /// Burned.
+        LenderNft,
+        /// Burned.
+        Offer,
+        /// Burned.
+        Tick,
+        /// Burned.
+        Verifier,
+        /// Under the AssetAuth of the protocol harvester, only when the liquidation fee is not
+        /// zero.
+        ProtocolCollateral,
+        /// Under the AssetAuth of the protocol harvester, only when the protocol fee is not zero.
+        ProtocolPrincipal,
+    }
+}
+
 // Third-party liquidation
 //
 // | # | Input                 | Output                                          |
@@ -250,6 +296,10 @@ const _: () = {
     assert!(is_right_after(
         LenderLiquidationInput::Offer.index(),
         LenderLiquidationInput::Collateral.index()
+    ));
+    assert!(is_right_after(
+        LenderThresholdLiquidationInput::Offer.index(),
+        LenderThresholdLiquidationInput::Collateral.index()
     ));
     assert!(is_right_after(
         ThirdPartyLiquidationInput::Offer.index(),
